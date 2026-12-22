@@ -98,7 +98,7 @@ fun TrySwypLauncherCard(
                 }
             }
             
-            // Launch now button
+            // Try it now button
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -109,7 +109,7 @@ fun TrySwypLauncherCard(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = stringResource(R.string.launch_now),
+                    text = stringResource(R.string.try_it_now),
                     color = Color.Black,
                     style = BentoTypography.labelButton
                 )

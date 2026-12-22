@@ -2,6 +2,18 @@
 
 All notable changes to Swyp Launcher will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- "Launch directly from app icon" option under Ways to open: tapping the Swyp icon opens the launcher instead of settings (off by default)
+- "Don't ask again" on the "Set as default assistant" prompt
+
+### Changed
+- "Ways to open" pop-up redesigned as illustrated tiles that show which ways are already set up, now including the widget and the shortcut
+- "Launch now" in settings is now "Try it now"
+
+---
+
 ## [1.7.0] - 2026-11-19
 
 ### Added

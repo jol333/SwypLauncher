@@ -16,7 +16,7 @@
     <string name="set_as_default_assistant">ഡിഫോൾട്ട് അസിസ്റ്റന്റായി സെറ്റ് ചെയ്യുക</string>
     <string name="try_swyp_launcher">ലോഞ്ചർ ട്രൈ ചെയ്യൂ</string>
     <string name="test_ui_features">UIയും ഫീച്ചറുകളും കണ്ടു നോക്കൂ</string>
-    <string name="launch_now">ലോഞ്ചർ തുറക്കൂ</string>
+    <string name="try_it_now">ഇപ്പോൾ ട്രൈ ചെയ്യൂ</string>
     
     <!-- Settings Screen - Launch Modes -->
     <string name="launch_modes">ലോഞ്ച് മോഡുകൾ</string>
@@ -128,9 +128,10 @@
     <string name="launch_options_popup_title">തുറക്കാനുള്ള വഴികൾ തിരഞ്ഞെടുക്കുക</string>
     <string name="access_assistant">സ്വൈപ് ലോഞ്ചർ പല വഴികളിലൂടെ തുറക്കാം</string>
     <string name="default_digital_assistant">ഡിഫോൾട്ട് അസിസ്റ്റന്റായി സെറ്റ് ചെയ്യുക</string>
+    <string name="launch_from_app_icon">ആപ്പ് ഐക്കണിൽ നിന്ന് നേരിട്ട് തുറക്കൂ</string>
     <string name="add_home_screen_widget">ഹോം സ്ക്രീൻ വിഡ്ജെറ്റ് ആഡ് ചെയ്യൂ</string>
     <string name="add_shortcut_home">ഷോർട്ട്കട്ട് ആഡ് ചെയ്യൂ</string>
-    <string name="quick_settings_tile">ക്വിക്ക് സെറ്റിംഗ്സ് ടൈൽ</string>
+    <string name="quick_settings_tile">ക്വിക്ക് സെറ്റിംഗ്സ് ടൈൽ ആഡ് ചെയ്യൂ</string>
     <string name="widget_description">ഇത് വഴി എളുപ്പത്തിൽ Swyp Launcher തുറക്കാം</string>
     <string name="swyp_launcher_tile_label">സ്വൈപ് ലോഞ്ചർ</string>
 
@@ -212,6 +213,7 @@
     <string name="drag_to_reorder">ക്രമം മാറ്റാൻ വലിച്ചു നീക്കുക</string>
     <string name="set_up_now">ഇപ്പോൾ തന്നെ സെറ്റ് ചെയ്യൂ</string>
     <string name="skip_for_now">തൽക്കാലം വേണ്ട</string>
+    <string name="dont_ask_again">ഇനി ചോദിക്കേണ്ട</string>
     <string name="how_to_enable">എങ്ങനെ പ്രവർത്തനക്ഷമമാക്കാം:</string>
     <string name="assistant_instruction">അടുത്ത സ്ക്രീനിൽ \'ഡിഫോൾട്ട് ഡിജിറ്റൽ അസിസ്റ്റന്റ് ആപ്പ്\' ക്ലിക്ക് ചെയ്ത് \'സ്വൈപ് ലോഞ്ചർ\' തിരഞ്ഞെടുക്കുക</string>
     <string name="to_launch_using_gesture">നാവിഗേഷൻ ജെസ്ച്ചർ, പവർ ബട്ടൺ എന്നിവ ഉപയോഗിച്ച് ലോഞ്ച് ചെയ്യാൻ</string>

@@ -1169,7 +1169,7 @@ fun ModeSwitcher(
                 context.startActivity(
                     Intent(
                         context,
-                        com.joyal.swyplauncher.MainActivity::class.java
+                        com.joyal.swyplauncher.SettingsActivity::class.java
                     ).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK
                     })
@@ -1360,7 +1360,7 @@ fun VerticalModeSwitcher(
                 context.startActivity(
                     Intent(
                         context,
-                        com.joyal.swyplauncher.MainActivity::class.java
+                        com.joyal.swyplauncher.SettingsActivity::class.java
                     ).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK
                     })

@@ -16,7 +16,7 @@
     <string name="set_as_default_assistant">Establecer como asistente predeterminado</string>
     <string name="try_swyp_launcher">Prueba Swyp Launcher</string>
     <string name="test_ui_features">Prueba la interfaz y funciones</string>
-    <string name="launch_now">Lanzar ahora</string>
+    <string name="try_it_now">Pruébalo ahora</string>
     
     <!-- Settings Screen - Launch Modes -->
     <string name="launch_modes">MODOS DE LANZAMIENTO</string>
@@ -131,9 +131,10 @@
     <string name="launch_options_popup_title">Elige cómo abrir</string>
     <string name="access_assistant">Puedes abrir Swyp Launcher de varias maneras</string>
     <string name="default_digital_assistant">Establecer asistente predeterminado</string>
+    <string name="launch_from_app_icon">Abrir directamente desde el icono</string>
     <string name="add_home_screen_widget">Añadir widget</string>
     <string name="add_shortcut_home">Añadir atajo</string>
-    <string name="quick_settings_tile">Mosaico de ajustes rápidos</string>
+    <string name="quick_settings_tile">Añadir mosaico de ajustes rápidos</string>
     <string name="widget_description">Acceso rápido a Swyp Launcher</string>
     <string name="swyp_launcher_tile_label">Swyp Launcher</string>
 
@@ -215,6 +216,7 @@
     <string name="drag_to_reorder">Arrastra para reordenar</string>
     <string name="set_up_now">Configurar ahora</string>
     <string name="skip_for_now">Saltar por ahora</string>
+    <string name="dont_ask_again">No volver a preguntar</string>
     <string name="how_to_enable">Cómo habilitar:</string>
     <string name="assistant_instruction">Haz clic en \'App de asistente digital predeterminada\' en la siguiente pantalla y elige \'Swyp Launcher\'</string>
     <string name="to_launch_using_gesture">Para lanzar usando gesto de navegación y botón de encendido</string>

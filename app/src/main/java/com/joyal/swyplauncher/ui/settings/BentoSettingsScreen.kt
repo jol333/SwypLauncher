@@ -20,10 +20,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +51,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.boundsInRoot
@@ -59,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.AppInfo
@@ -100,8 +105,16 @@ fun BentoSettingsScreen(
     // Track if user dismissed the bottom sheet in this session
     // Using screenEntryTimestamp as key forces reset each time user enters settings
     var userDismissedBottomSheet by remember(screenEntryTimestamp) { mutableStateOf(false) }
-    // Show bottom sheet if not configured AND user hasn't dismissed it in this session
-    val showAssistantBottomSheet = !isAssistantConfigured && !userDismissedBottomSheet
+    // "Don't ask again" on that sheet
+    var assistantPromptDisabled by remember {
+        mutableStateOf(preferencesRepository.isAssistantPromptDisabled())
+    }
+    // Show bottom sheet if not configured AND user hasn't dismissed it in this session or for good
+    val showAssistantBottomSheet =
+        !isAssistantConfigured && !userDismissedBottomSheet && !assistantPromptDisabled
+    var openFromAppIcon by remember {
+        mutableStateOf(preferencesRepository.isOpenFromAppIconEnabled())
+    }
     var appSortOrder by remember { mutableStateOf(preferencesRepository.getAppSortOrder()) }
     var loadAllAppsOnOpen by remember {
         mutableStateOf(preferencesRepository.isLoadAllAppsOnOpenEnabled())
@@ -688,6 +701,10 @@ fun BentoSettingsScreen(
                 onSetupClick = {
                     onSetupAssistant()
                     userDismissedBottomSheet = true
+                },
+                onDontAskAgain = {
+                    assistantPromptDisabled = true
+                    preferencesRepository.setAssistantPromptDisabled()
                 }
             )
         }
@@ -780,8 +797,15 @@ fun BentoSettingsScreen(
             cardContent = {
                 com.joyal.swyplauncher.ui.settings.LaunchOptionsCardContent()
             },
+            maxPopupWidth = 352.dp,
+            maxHeightFraction = 0.86f,
             popupContent = {
                 LaunchOptionsDialogContent(
+                    openFromAppIcon = openFromAppIcon,
+                    onOpenFromAppIconChange = {
+                        openFromAppIcon = it
+                        preferencesRepository.setOpenFromAppIcon(it)
+                    },
                     onDismiss = { showLaunchOptionsDialog = false }
                 )
             }
@@ -820,6 +844,9 @@ private fun ContainerTransformPopup(
     cardBounds: Rect,
     onDismiss: () -> Unit,
     cardContent: @Composable () -> Unit,
+    // Upper limits: the popup never gets wider or taller than the screen allows
+    maxPopupWidth: Dp = 320.dp,
+    maxHeightFraction: Float = 0.8f,
     popupContent: @Composable () -> Unit
 ) {
     // Handle back press when popup is visible (progress > 0.5 means popup is mostly visible)
@@ -829,12 +856,12 @@ private fun ContainerTransformPopup(
     
     if (isVisible) {
         SubcomposeLayout(modifier = Modifier.fillMaxSize()) { constraints ->
-            val popupWidthPx = 320.dp.roundToPx()
-            val popupMaxHeightPx = (constraints.maxHeight * 0.8f).toInt()
+            val popupWidthPx = min(maxPopupWidth.roundToPx(), constraints.maxWidth - 24.dp.roundToPx())
+            val popupMaxHeightPx = (constraints.maxHeight * maxHeightFraction).toInt()
 
             // Measure popup content to get target height
             val popupPlaceable = subcompose("popupContent") {
-                Box(modifier = Modifier.width(320.dp)) {
+                Box(modifier = Modifier.width(popupWidthPx.toDp())) {
                     popupContent()
                 }
             }.first().measure(
@@ -898,11 +925,18 @@ private fun ContainerTransformPopup(
                                 cardContent()
                             }
                         }
-                        // Popup content fades in
+                        // Popup content fades in, laid out at its final size and scaled with the
+                        // container, so that nothing in it rewraps or scrolls while it grows
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .alpha((progress - 0.5f).coerceIn(0f, 0.5f) * 2)
+                                .wrapContentSize(Alignment.TopStart, unbounded = true)
+                                .requiredSize(popupWidthPx.toDp(), popupPlaceable.height.toDp())
+                                .graphicsLayer {
+                                    alpha = (progress - 0.5f).coerceIn(0f, 0.5f) * 2
+                                    scaleX = currentWidth / popupWidthPx
+                                    scaleY = scaleX
+                                    transformOrigin = TransformOrigin(0f, 0f)
+                                }
                         ) {
                             popupContent()
                         }

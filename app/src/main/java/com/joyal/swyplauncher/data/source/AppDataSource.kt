@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.util.AtomicFile
 import androidx.core.content.ContextCompat
+import com.joyal.swyplauncher.SettingsActivity
 import com.joyal.swyplauncher.domain.model.AppChangeEvent
 import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.util.AppIconDiskCache
@@ -355,7 +356,11 @@ class AppDataSource @Inject constructor(
 
     override suspend fun launchApp(packageName: String, activityName: String?): Result<Unit> {
         return try {
-            val launchIntent = if (activityName != null) {
+            val launchIntent = if (packageName == context.packageName) {
+                // Swyp's own icon, tapped inside the assistant: always settings, since the icon
+                // may be set to open the assistant that is already on screen
+                Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            } else if (activityName != null) {
                 // Launch specific activity
                 Intent(Intent.ACTION_MAIN).apply {
                     addCategory(Intent.CATEGORY_LAUNCHER)

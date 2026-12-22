@@ -6,4 +6,4 @@
     android:supportsAssist="true"
     android:supportsLaunchVoiceAssistFromKeyguard="true"
     android:supportsLocalInteraction="true"
-    android:settingsActivity="com.joyal.swyplauncher.MainActivity" />
+    android:settingsActivity="com.joyal.swyplauncher.SettingsActivity" />

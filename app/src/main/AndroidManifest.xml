@@ -34,14 +34,23 @@
         android:theme="@style/Theme.SwypLauncher"
         android:enableOnBackInvokedCallback="true"
         android:localeConfig="@xml/locales_config">
+        <!-- The app icon: forwards to settings or the assistant, see MainActivity -->
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Exported: also opened by the system's assistant settings (voice_interaction_service.xml) -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="true" />
 
         <activity
             android:name=".ShortcutsActivity"

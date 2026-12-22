@@ -16,7 +16,7 @@
     <string name="set_as_default_assistant">Als Standard-Assistent setzen</string>
     <string name="try_swyp_launcher">Swyp Launcher ausprobieren</string>
     <string name="test_ui_features">UI und Funktionen testen</string>
-    <string name="launch_now">Jetzt starten</string>
+    <string name="try_it_now">Jetzt ausprobieren</string>
     
     <!-- Settings Screen - Launch Modes -->
     <string name="launch_modes">START-MODI</string>
@@ -128,9 +128,10 @@
     <string name="launch_options_popup_title">Öffnungsmethoden wählen</string>
     <string name="access_assistant">Du kannst Swyp Launcher auf verschiedene Weisen öffnen</string>
     <string name="default_digital_assistant">Als Standard-Assistent festlegen</string>
+    <string name="launch_from_app_icon">Direkt über App-Symbol starten</string>
     <string name="add_home_screen_widget">Widget hinzufügen</string>
     <string name="add_shortcut_home">Verknüpfung hinzufügen</string>
-    <string name="quick_settings_tile">Kachel für Schnelleinstellungen</string>
+    <string name="quick_settings_tile">Kachel zu Quick Settings hinzufügen</string>
     <string name="widget_description">Schnappzugriff auf Swyp Launcher</string>
     <string name="swyp_launcher_tile_label">Swyp Launcher</string>
 
@@ -212,6 +213,7 @@
     <string name="drag_to_reorder">Ziehen zum Sortieren</string>
     <string name="set_up_now">Jetzt einrichten</string>
     <string name="skip_for_now">Erstmal überspringen</string>
+    <string name="dont_ask_again">Nicht mehr fragen</string>
     <string name="how_to_enable">So aktivierst du es:</string>
     <string name="assistant_instruction">Klicke im nächsten Bildschirm auf \'Standard-Digitale-Assistent-App\' und wähle \'Swyp Launcher\'</string>
     <string name="to_launch_using_gesture">Zum Starten mit Navigationsgeste und Power-Taste</string>

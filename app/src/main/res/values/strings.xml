@@ -15,7 +15,7 @@
     <string name="set_as_default_assistant">Set as default assistant</string>
     <string name="try_swyp_launcher">Try Swyp Launcher</string>
     <string name="test_ui_features">Test the UI and features</string>
-    <string name="launch_now">Launch now</string>
+    <string name="try_it_now">Try it now</string>
     
     <!-- Settings Screen - Launch Modes -->
     <string name="launch_modes">LAUNCHER MODES</string>
@@ -127,9 +127,10 @@
     <string name="launch_options_popup_title">Select ways to open</string>
     <string name="access_assistant">You can access Swyp Launcher in multiple ways</string>
     <string name="default_digital_assistant">Set as default assistant</string>
+    <string name="launch_from_app_icon">Launch directly from app icon</string>
     <string name="add_home_screen_widget">Add home screen widget</string>
     <string name="add_shortcut_home">Add shortcut</string>
-    <string name="quick_settings_tile">Quick settings tile</string>
+    <string name="quick_settings_tile">Add Quick Settings tile</string>
     <string name="widget_description">Quick access to Swyp Launcher modes</string>
     <string name="swyp_launcher_tile_label">Swyp Launcher</string>
 
@@ -211,6 +212,7 @@
     <string name="drag_to_reorder">Drag to reorder</string>
     <string name="set_up_now">Set up now</string>
     <string name="skip_for_now">Skip for now</string>
+    <string name="dont_ask_again">Don\'t ask again</string>
     <string name="how_to_enable">How to enable:</string>
     <string name="assistant_instruction">Click on \'Default digital assistant app\' in the next screen and choose \'Swyp Launcher\'</string>
     <string name="to_launch_using_gesture">To launch using navigation gesture and power button</string>

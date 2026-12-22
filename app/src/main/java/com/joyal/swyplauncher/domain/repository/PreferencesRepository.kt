@@ -48,6 +48,14 @@ interface PreferencesRepository {
     fun isShowHiddenAppsInSearchEnabled(): Boolean
     fun setShowHiddenAppsInSearch(enabled: Boolean)
 
+    // Tapping the app icon opens the assistant instead of settings (default off).
+    fun isOpenFromAppIconEnabled(): Boolean
+    fun setOpenFromAppIcon(enabled: Boolean)
+
+    // The user chose "Don't ask again" on the "Set as default assistant" sheet in settings.
+    fun isAssistantPromptDisabled(): Boolean
+    fun setAssistantPromptDisabled()
+
     // Individually hidden app-shortcut search results, keyed by "packageName/shortcutId".
     fun getHiddenShortcuts(): Set<String>
     fun addHiddenShortcut(identifier: String)
