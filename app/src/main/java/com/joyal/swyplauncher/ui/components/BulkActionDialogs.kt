@@ -25,7 +25,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -159,69 +158,6 @@ fun MoveToCategoryDialog(
         confirmButton = {
             TextButton(enabled = canConfirm, onClick = { onConfirm(trimmed) }) {
                 Text(stringResource(if (existing != null) R.string.move else R.string.create))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        }
-    )
-}
-
-/**
- * Sets a magic word for the selected apps. [existingAppCount] says how many apps a word already
- * shows: the selection is then added to them, which the dialog says before saving.
- */
-@Composable
-fun MagicWordDialog(
-    appCount: Int,
-    existingAppCount: (String) -> Int,
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var word by remember { mutableStateOf("") }
-    val focusRequester = remember { FocusRequester() }
-    val trimmed = word.trim()
-    val canConfirm = LauncherViewModel.isValidMagicWord(trimmed)
-    val alreadyShows = remember(trimmed) { existingAppCount(trimmed) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.AutoMirrored.Outlined.Label, contentDescription = null) },
-        title = { Text(stringResource(R.string.set_a_shortcut)) },
-        text = {
-            Column {
-                Text(
-                    text = pluralStringResource(R.plurals.magic_word_bulk_message, appCount, appCount),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(Modifier.height(16.dp))
-                OutlinedTextField(
-                    value = word,
-                    onValueChange = { word = LauncherViewModel.sanitizeMagicWordInput(it) },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.magic_word_placeholder)) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (canConfirm) onConfirm(trimmed) }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                )
-                FocusOnShow(focusRequester)
-                if (alreadyShows > 0) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.magic_word_exists_merge, alreadyShows, trimmed, alreadyShows
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.tertiary
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = canConfirm, onClick = { onConfirm(trimmed) }) {
-                Text(stringResource(R.string.save))
             }
         },
         dismissButton = {

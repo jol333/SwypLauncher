@@ -396,9 +396,6 @@
     <plurals name="bulk_moved_to_category">
         <item quantity="other">已将 %1$d 个应用移至 %2$s</item>
     </plurals>
-    <plurals name="bulk_magic_word_set">
-        <item quantity="other">输入“%2$s”即可看到 %1$d 个应用</item>
-    </plurals>
     <plurals name="bulk_gesture_saved">
         <item quantity="other">已为 %d 个应用保存手势</item>
     </plurals>
@@ -407,12 +404,6 @@
     </plurals>
     <plurals name="new_category_message">
         <item quantity="other">为这 %d 个应用起个新的类别名，或移至已有类别。</item>
-    </plurals>
-    <plurals name="magic_word_bulk_message">
-        <item quantity="other">在搜索中输入此词即可看到所选的 %d 个应用。</item>
-    </plurals>
-    <plurals name="magic_word_exists_merge">
-        <item quantity="other">“%1$s”已显示 %2$d 个应用，所选应用将添加进去。</item>
     </plurals>
     <string name="gesture_app_message">画一个形状，在手写搜索中显示“%s”</string>
     <plurals name="gesture_bulk_message">

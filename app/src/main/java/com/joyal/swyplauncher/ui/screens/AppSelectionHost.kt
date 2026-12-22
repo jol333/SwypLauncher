@@ -24,7 +24,6 @@ import com.joyal.swyplauncher.ui.components.AppSelectionState
 import com.joyal.swyplauncher.ui.components.BulkActionUndoPill
 import com.joyal.swyplauncher.ui.components.GlassBackdrop
 import com.joyal.swyplauncher.ui.components.GestureRecorderDialog
-import com.joyal.swyplauncher.ui.components.MagicWordDialog
 import com.joyal.swyplauncher.ui.components.MoveToCategoryDialog
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +32,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-private enum class BulkDialog { CATEGORY, MAGIC_WORD, GESTURE }
+private enum class BulkDialog { CATEGORY, GESTURE }
 
 private const val UNDO_VISIBLE_MS = 5_000L
 
@@ -55,7 +54,10 @@ fun AppSelectionHost(
     modifier: Modifier = Modifier,
     // An app to set a gesture for, from its long-press menu: same dialog and Undo as for a selection
     gestureAppId: String? = null,
-    onGestureAppHandled: () -> Unit = {}
+    onGestureAppHandled: () -> Unit = {},
+    // Opens the full-screen magic word editor for the selected apps (hosted by AssistantScreen,
+    // which ends the selection once the word is saved)
+    onMagicWord: (Set<String>) -> Unit
 ) {
     val sortOrder by launcherViewModel.appSortOrder.collectAsState()
     // Hidden apps the grids can show (search with "show hidden apps" on): selecting only those
@@ -157,7 +159,7 @@ fun AppSelectionHost(
                 onHide = { finish(launcherViewModel.hideApps(selection.selectedIds())) },
                 onUnhide = { finish(launcherViewModel.unhideApps(selection.selectedIds())) },
                 onCategory = { open(BulkDialog.CATEGORY) },
-                onMagicWord = { open(BulkDialog.MAGIC_WORD) },
+                onMagicWord = { onMagicWord(selection.selectedIds()) },
                 onGesture = { open(BulkDialog.GESTURE) }
             )
         }
@@ -176,13 +178,6 @@ fun AppSelectionHost(
                 onDismiss = { dialog = null }
             )
         }
-
-        BulkDialog.MAGIC_WORD -> MagicWordDialog(
-            appCount = dialogIds.size,
-            existingAppCount = launcherViewModel::magicWordAppCount,
-            onConfirm = { word -> finish(launcherViewModel.addMagicWord(word, dialogIds)) },
-            onDismiss = { dialog = null }
-        )
 
         BulkDialog.GESTURE -> GestureRecorderDialog(
             appCount = dialogIds.size,

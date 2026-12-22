@@ -402,10 +402,6 @@
         <item quantity="one">%1$d App %2$s में ले जाया गया</item>
         <item quantity="other">%1$d Apps %2$s में ले जाए गए</item>
     </plurals>
-    <plurals name="bulk_magic_word_set">
-        <item quantity="one">%1$d App देखने के लिए “%2$s” टाइप करें</item>
-        <item quantity="other">%1$d Apps देखने के लिए “%2$s” टाइप करें</item>
-    </plurals>
     <plurals name="bulk_gesture_saved">
         <item quantity="one">%d App के लिए जेस्चर सेव हुआ</item>
         <item quantity="other">%d Apps के लिए जेस्चर सेव हुआ</item>
@@ -417,14 +413,6 @@
     <plurals name="new_category_message">
         <item quantity="one">%d App को नए नाम से ग्रुप करें, या किसी मौजूदा कैटेगरी में ले जाएं।</item>
         <item quantity="other">इन %d Apps को नए नाम से ग्रुप करें, या किसी मौजूदा कैटेगरी में ले जाएं।</item>
-    </plurals>
-    <plurals name="magic_word_bulk_message">
-        <item quantity="one">सर्च में यह वर्ड टाइप करने पर %d सिलेक्टेड App दिखेगा।</item>
-        <item quantity="other">सर्च में यह वर्ड टाइप करने पर %d सिलेक्टेड Apps दिखेंगे।</item>
-    </plurals>
-    <plurals name="magic_word_exists_merge">
-        <item quantity="one">“%1$s” पहले से %2$d App दिखाता है। सिलेक्टेड Apps उसमें जुड़ जाएंगे।</item>
-        <item quantity="other">“%1$s” पहले से %2$d Apps दिखाता है। सिलेक्टेड Apps उसमें जुड़ जाएंगे।</item>
     </plurals>
     <string name="gesture_app_message">एक आकृति बनाएं जो हैंडराइटिंग सर्च में %s दिखाए</string>
     <plurals name="gesture_bulk_message">

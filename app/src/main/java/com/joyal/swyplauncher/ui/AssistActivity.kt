@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.RoundedCorner
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
@@ -295,8 +296,9 @@ fun AssistantScreen(
     val motionScheme = remember { MotionScheme.expressive() }
     val resources = LocalResources.current
 
-    var showShortcutEditor by remember { mutableStateOf(false) }
-    var shortcutAppId by remember { mutableStateOf<String?>(null) }
+    // The apps the magic word editor is open for: one from its long-press menu, or the selection.
+    // Null when it's closed.
+    var shortcutEditorApps by remember { mutableStateOf<Set<String>?>(null) }
     // Set by an app's "Gesture" long-press action (handwriting mode)
     var gestureAppId by remember { mutableStateOf<String?>(null) }
 
@@ -793,10 +795,7 @@ fun AssistantScreen(
                                             LauncherMode.HANDWRITING -> HandwritingModeScreen(
                                                 onDismiss = { handleDismiss(true) },
                                                 launcherViewModel = launcherViewModel,
-                                                onAddShortcut = { appId ->
-                                                    shortcutAppId = appId
-                                                    showShortcutEditor = true
-                                                },
+                                                onAddShortcut = { shortcutEditorApps = setOf(it) },
                                                 onAddGesture = { gestureAppId = it }
                                             )
 
@@ -805,10 +804,7 @@ fun AssistantScreen(
                                                 launcherViewModel = launcherViewModel,
                                                 isBlurEnabled = blurEnabled,
                                                 letterSwipeEnabled = modes.size == 1,
-                                                onAddShortcut = { appId ->
-                                                    shortcutAppId = appId
-                                                    showShortcutEditor = true
-                                                }
+                                                onAddShortcut = { shortcutEditorApps = setOf(it) }
                                             )
 
                                             LauncherMode.KEYBOARD -> KeyboardModeScreen(
@@ -817,20 +813,14 @@ fun AssistantScreen(
                                                 isActive = page == pagerState.currentPage,
                                                 isInitialMode = mode == initialMode,
                                                 isBlurEnabled = blurEnabled,
-                                                onAddShortcut = { appId ->
-                                                    shortcutAppId = appId
-                                                    showShortcutEditor = true
-                                                }
+                                                onAddShortcut = { shortcutEditorApps = setOf(it) }
                                             )
 
                                             LauncherMode.VOICE -> VoiceModeScreen(
                                                 onDismiss = { handleDismiss(true) },
                                                 launcherViewModel = launcherViewModel,
                                                 isActive = page == pagerState.currentPage,
-                                                onAddShortcut = { appId ->
-                                                    shortcutAppId = appId
-                                                    showShortcutEditor = true
-                                                }
+                                                onAddShortcut = { shortcutEditorApps = setOf(it) }
                                             )
                                         }
                                     }
@@ -866,10 +856,7 @@ fun AssistantScreen(
                                             LauncherMode.HANDWRITING -> HandwritingModeScreen(
                                                 onDismiss = { handleDismiss(true) },
                                                 launcherViewModel = launcherViewModel,
-                                                onAddShortcut = { appId ->
-                                                    shortcutAppId = appId
-                                                    showShortcutEditor = true
-                                                },
+                                                onAddShortcut = { shortcutEditorApps = setOf(it) },
                                                 onAddGesture = { gestureAppId = it }
                                             )
 
@@ -878,10 +865,7 @@ fun AssistantScreen(
                                                 launcherViewModel = launcherViewModel,
                                                 isBlurEnabled = blurEnabled,
                                                 letterSwipeEnabled = modes.size == 1,
-                                                onAddShortcut = { appId ->
-                                                    shortcutAppId = appId
-                                                    showShortcutEditor = true
-                                                }
+                                                onAddShortcut = { shortcutEditorApps = setOf(it) }
                                             )
 
                                             LauncherMode.KEYBOARD -> KeyboardModeScreen(
@@ -890,20 +874,14 @@ fun AssistantScreen(
                                                 isActive = page == pagerState.currentPage,
                                                 isInitialMode = mode == initialMode,
                                                 isBlurEnabled = blurEnabled,
-                                                onAddShortcut = { appId ->
-                                                    shortcutAppId = appId
-                                                    showShortcutEditor = true
-                                                }
+                                                onAddShortcut = { shortcutEditorApps = setOf(it) }
                                             )
 
                                             LauncherMode.VOICE -> VoiceModeScreen(
                                                 onDismiss = { handleDismiss(true) },
                                                 launcherViewModel = launcherViewModel,
                                                 isActive = page == pagerState.currentPage,
-                                                onAddShortcut = { appId ->
-                                                    shortcutAppId = appId
-                                                    showShortcutEditor = true
-                                                }
+                                                onAddShortcut = { shortcutEditorApps = setOf(it) }
                                             )
                                         }
                                     }
@@ -941,6 +919,7 @@ fun AssistantScreen(
                                 backdrop = selectionBackdrop,
                                 gestureAppId = gestureAppId,
                                 onGestureAppHandled = { gestureAppId = null },
+                                onMagicWord = { shortcutEditorApps = it },
                                 modifier = Modifier.align(Alignment.BottomCenter)
                             )
 
@@ -974,25 +953,22 @@ fun AssistantScreen(
             }
         }
 
-        if (showShortcutEditor) {
-            val shortcuts = preferencesRepository.getAppShortcuts()
+        shortcutEditorApps?.let { editorApps ->
+            // Back closes the editor, not what is under it (the selection, a search)
+            BackHandler { shortcutEditorApps = null }
             com.joyal.swyplauncher.ui.components.ShortcutEditorScreen(
                 initialShortcut = "",
-                initialSelectedApps = shortcutAppId?.let { setOf(it) } ?: emptySet(),
-                existingShortcutNames = shortcuts.keys,
+                initialSelectedApps = editorApps,
+                existingShortcutNames = remember { preferencesRepository.getAppShortcuts().keys },
                 preferencesRepository = preferencesRepository,
                 getInstalledAppsUseCase = getInstalledAppsUseCase,
                 shortcutSearchRepository = shortcutSearchRepository,
                 onSave = { name, apps ->
-                    val newShortcuts = shortcuts + (name to apps)
-                    preferencesRepository.setAppShortcuts(newShortcuts)
-                    showShortcutEditor = false
-                    shortcutAppId = null
+                    launcherViewModel.saveMagicWord(name, apps)
+                    appSelection.exit()
+                    shortcutEditorApps = null
                 },
-                onCancel = {
-                    showShortcutEditor = false
-                    shortcutAppId = null
-                }
+                onCancel = { shortcutEditorApps = null }
             )
         }
 

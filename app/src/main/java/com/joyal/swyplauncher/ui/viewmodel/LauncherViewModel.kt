@@ -1225,32 +1225,10 @@ class LauncherViewModel @Inject constructor(
         return categoryNames().firstOrNull { it.equals(cleaned, ignoreCase = true) } ?: cleaned
     }
 
-    /** How many apps [word] already shows as a magic word (0 if it isn't one), case-insensitively. */
-    fun magicWordAppCount(word: String): Int {
-        val trimmed = word.trim()
-        if (trimmed.isEmpty()) return 0
-        return preferencesRepository.getAppShortcuts().entries
-            .firstOrNull { it.key.equals(trimmed, ignoreCase = true) }?.value?.size ?: 0
-    }
-
-    /**
-     * Makes [word] a magic word for [ids]. An existing magic word (matched case-insensitively, as
-     * search does) keeps its apps and gains these. Rejects words the storage format can't hold.
-     */
-    fun addMagicWord(word: String, ids: Set<String>): BulkActionResult? {
-        val trimmed = word.trim()
-        if (!isValidMagicWord(trimmed)) return null
-        val targets = installedAmong(ids)
-        if (targets.isEmpty()) return null
-        val before = preferencesRepository.getAppShortcuts()
-        val key = before.keys.firstOrNull { it.equals(trimmed, ignoreCase = true) } ?: trimmed
-        val merged = before.toMutableMap().apply { put(key, before[key].orEmpty() + targets) }
-        preferencesRepository.setAppShortcuts(merged)
+    /** Makes [word] a magic word that shows [ids], replacing what it showed before. */
+    fun saveMagicWord(word: String, ids: Set<String>) {
+        preferencesRepository.setAppShortcuts(preferencesRepository.getAppShortcuts() + (word to ids))
         loadApps() // re-runs an active search that already equals the word
-        return BulkActionResult(quantityString(R.plurals.bulk_magic_word_set, targets.size, key)) {
-            preferencesRepository.setAppShortcuts(before)
-            loadApps()
-        }
     }
 
     /**
@@ -1345,13 +1323,9 @@ class LauncherViewModel @Inject constructor(
 
     companion object {
         const val MAX_CATEGORY_NAME_LENGTH = 30
-        const val MIN_MAGIC_WORD_LENGTH = 2
 
         // Magic words are stored as "word:id,id|word:…", so a word can't contain these
         private const val MAGIC_WORD_RESERVED = ":|,"
-
-        fun isValidMagicWord(word: String): Boolean =
-            word.trim().length >= MIN_MAGIC_WORD_LENGTH && word.none { it in MAGIC_WORD_RESERVED }
 
         /** [input] without the characters a magic word can't hold (for the text field). */
         fun sanitizeMagicWordInput(input: String): String = input.filterNot { it in MAGIC_WORD_RESERVED }

@@ -411,11 +411,6 @@
         <item quantity="other">%1$d apps movidos para %2$s</item>
         <item quantity="many">%1$d apps movidos para %2$s</item>
     </plurals>
-    <plurals name="bulk_magic_word_set">
-        <item quantity="one">Digite “%2$s” para ver %1$d app</item>
-        <item quantity="other">Digite “%2$s” para ver %1$d apps</item>
-        <item quantity="many">Digite “%2$s” para ver %1$d apps</item>
-    </plurals>
     <plurals name="bulk_gesture_saved">
         <item quantity="one">Gesto salvo para %d app</item>
         <item quantity="other">Gesto salvo para %d apps</item>
@@ -430,16 +425,6 @@
         <item quantity="one">Agrupe %d app com um nome novo ou mova-o para uma categoria que você já tem.</item>
         <item quantity="other">Agrupe estes %d apps com um nome novo ou mova-os para uma categoria que você já tem.</item>
         <item quantity="many">Agrupe estes %d apps com um nome novo ou mova-os para uma categoria que você já tem.</item>
-    </plurals>
-    <plurals name="magic_word_bulk_message">
-        <item quantity="one">Digite esta palavra na busca para ver o %d app selecionado.</item>
-        <item quantity="other">Digite esta palavra na busca para ver os %d apps selecionados.</item>
-        <item quantity="many">Digite esta palavra na busca para ver os %d apps selecionados.</item>
-    </plurals>
-    <plurals name="magic_word_exists_merge">
-        <item quantity="one">“%1$s” já mostra %2$d app. Os apps selecionados serão adicionados.</item>
-        <item quantity="other">“%1$s” já mostra %2$d apps. Os apps selecionados serão adicionados.</item>
-        <item quantity="many">“%1$s” já mostra %2$d apps. Os apps selecionados serão adicionados.</item>
     </plurals>
     <string name="gesture_app_message">Desenhe uma forma para mostrar %s na busca por escrita</string>
     <plurals name="gesture_bulk_message">

@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.joyal.swyplauncher.ui.util.AppIconFetcher
+import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.domain.model.ShortcutIcon
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.domain.repository.ShortcutSearchRepository
@@ -124,7 +125,9 @@ fun ShortcutEditorScreen(
         val items = apps.map { SelectableItem.App(it) } + shortcuts.map { SelectableItem.Shortcut(it) }
         allItems = items
         
-        selectedApps = selectedApps.filter { id -> items.any { it.id == id } }.toSet()
+        // Looked up in a set: a multi-selection can hold every installed app
+        val itemIds = items.mapTo(HashSet()) { it.id }
+        selectedApps = selectedApps.filter { it in itemIds }.toSet()
         isLoading = false
     }
 
@@ -205,7 +208,7 @@ fun ShortcutEditorScreen(
                         OutlinedTextField(
                             value = shortcutName,
                             onValueChange = {
-                                shortcutName = it
+                                shortcutName = LauncherViewModel.sanitizeMagicWordInput(it)
                                 // Clear error as soon as user types
                                 if (showMagicWordError) showMagicWordError = false
                             },
@@ -442,6 +445,8 @@ fun ShortcutEditorScreen(
                 ) {
                     SaveButton(
                         onClick = {
+                            // Keyboards add a space after a suggestion; searches wouldn't match it
+                            shortcutName = shortcutName.trim()
                             when {
                                 shortcutName.isEmpty() -> {
                                     showMagicWordError = true

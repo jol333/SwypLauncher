@@ -402,10 +402,6 @@
         <item quantity="one">%1$d App nach %2$s verschoben</item>
         <item quantity="other">%1$d Apps nach %2$s verschoben</item>
     </plurals>
-    <plurals name="bulk_magic_word_set">
-        <item quantity="one">Tippe „%2$s“, um %1$d App zu sehen</item>
-        <item quantity="other">Tippe „%2$s“, um %1$d Apps zu sehen</item>
-    </plurals>
     <plurals name="bulk_gesture_saved">
         <item quantity="one">Geste für %d App gespeichert</item>
         <item quantity="other">Geste für %d Apps gespeichert</item>
@@ -417,14 +413,6 @@
     <plurals name="new_category_message">
         <item quantity="one">Fasse %d App unter einem neuen Namen zusammen oder verschiebe sie in eine vorhandene Kategorie.</item>
         <item quantity="other">Fasse diese %d Apps unter einem neuen Namen zusammen oder verschiebe sie in eine vorhandene Kategorie.</item>
-    </plurals>
-    <plurals name="magic_word_bulk_message">
-        <item quantity="one">Tippe dieses Wort in der Suche, um die %d ausgewählte App zu sehen.</item>
-        <item quantity="other">Tippe dieses Wort in der Suche, um die %d ausgewählten Apps zu sehen.</item>
-    </plurals>
-    <plurals name="magic_word_exists_merge">
-        <item quantity="one">„%1$s“ zeigt schon %2$d App. Die ausgewählten Apps kommen hinzu.</item>
-        <item quantity="other">„%1$s“ zeigt schon %2$d Apps. Die ausgewählten Apps kommen hinzu.</item>
     </plurals>
     <string name="gesture_app_message">Zeichne eine Form, die %s in der Handschriftsuche zeigt</string>
     <plurals name="gesture_bulk_message">

@@ -401,10 +401,6 @@
         <item quantity="one">Moved %1$d app to %2$s</item>
         <item quantity="other">Moved %1$d apps to %2$s</item>
     </plurals>
-    <plurals name="bulk_magic_word_set">
-        <item quantity="one">Type “%2$s” to see %1$d app</item>
-        <item quantity="other">Type “%2$s” to see %1$d apps</item>
-    </plurals>
     <plurals name="bulk_gesture_saved">
         <item quantity="one">Gesture saved for %d app</item>
         <item quantity="other">Gesture saved for %d apps</item>
@@ -416,14 +412,6 @@
     <plurals name="new_category_message">
         <item quantity="one">Group %d app under a new name, or move it to a category you have.</item>
         <item quantity="other">Group these %d apps under a new name, or move them to a category you have.</item>
-    </plurals>
-    <plurals name="magic_word_bulk_message">
-        <item quantity="one">Type this word in search to see the %d selected app.</item>
-        <item quantity="other">Type this word in search to see the %d selected apps.</item>
-    </plurals>
-    <plurals name="magic_word_exists_merge">
-        <item quantity="one">“%1$s” already shows %2$d app. The selected apps will be added to it.</item>
-        <item quantity="other">“%1$s” already shows %2$d apps. The selected apps will be added to them.</item>
     </plurals>
     <string name="gesture_app_message">Draw a shape to show %s in handwriting search</string>
     <plurals name="gesture_bulk_message">

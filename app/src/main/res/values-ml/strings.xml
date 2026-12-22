@@ -402,10 +402,6 @@
         <item quantity="one">%1$d ആപ്പ് %2$s ലേക്ക് മാറ്റി</item>
         <item quantity="other">%1$d ആപ്പുകൾ %2$s ലേക്ക് മാറ്റി</item>
     </plurals>
-    <plurals name="bulk_magic_word_set">
-        <item quantity="one">%1$d ആപ്പ് കാണാൻ “%2$s” ടൈപ്പ് ചെയ്യുക</item>
-        <item quantity="other">%1$d ആപ്പുകൾ കാണാൻ “%2$s” ടൈപ്പ് ചെയ്യുക</item>
-    </plurals>
     <plurals name="bulk_gesture_saved">
         <item quantity="one">%d ആപ്പിനുള്ള ജെസ്ചർ സേവ് ചെയ്തു</item>
         <item quantity="other">%d ആപ്പുകൾക്കുള്ള ജെസ്ചർ സേവ് ചെയ്തു</item>
@@ -417,14 +413,6 @@
     <plurals name="new_category_message">
         <item quantity="one">%d ആപ്പിന് ഒരു പുതിയ പേര് നൽകുക, അല്ലെങ്കിൽ നിലവിലുള്ള ഒരു വിഭാഗത്തിലേക്ക് മാറ്റുക.</item>
         <item quantity="other">ഈ %d ആപ്പുകളെ ഒരു പുതിയ പേരിൽ ഒന്നിച്ചാക്കുക, അല്ലെങ്കിൽ നിലവിലുള്ള ഒരു വിഭാഗത്തിലേക്ക് മാറ്റുക.</item>
-    </plurals>
-    <plurals name="magic_word_bulk_message">
-        <item quantity="one">തിരയലിൽ ഈ വാക്ക് ടൈപ്പ് ചെയ്താൽ തിരഞ്ഞെടുത്ത %d ആപ്പ് കാണാം.</item>
-        <item quantity="other">തിരയലിൽ ഈ വാക്ക് ടൈപ്പ് ചെയ്താൽ തിരഞ്ഞെടുത്ത %d ആപ്പുകൾ കാണാം.</item>
-    </plurals>
-    <plurals name="magic_word_exists_merge">
-        <item quantity="one">“%1$s” ഇപ്പോൾ തന്നെ %2$d ആപ്പ് കാണിക്കുന്നു. തിരഞ്ഞെടുത്ത ആപ്പുകൾ അതിൽ ചേർക്കും.</item>
-        <item quantity="other">“%1$s” ഇപ്പോൾ തന്നെ %2$d ആപ്പുകൾ കാണിക്കുന്നു. തിരഞ്ഞെടുത്ത ആപ്പുകൾ അതിൽ ചേർക്കും.</item>
     </plurals>
     <string name="gesture_app_message">കൈയെഴുത്ത് തിരയലിൽ %s കാണിക്കാൻ ഒരു രൂപം വരയ്ക്കുക</string>
     <plurals name="gesture_bulk_message">
