@@ -70,6 +70,31 @@ object GestureRecognizer {
         return best
     }
 
+    /**
+     * The saved gesture whose shape is too close to [strokes] to coexist with it, or null.
+     *
+     * Not [findBestMatch]: its margin rule gives up when two templates are both close, which is
+     * exactly the conflict to catch here (with both saved, neither would match any more). The
+     * bound is a little looser than the match threshold for the same reason: a template just
+     * outside it still crowds the other one's matches through the margin rule.
+     */
+    fun findConflicting(strokes: List<InkStroke>, gestures: List<CustomGesture>): CustomGesture? {
+        val candidate = normalize(strokes)
+        if (candidate.size != N) return null
+        var best: CustomGesture? = null
+        var bestScore = Float.POSITIVE_INFINITY
+        gestures.forEach { g ->
+            if (g.template.size == N) {
+                val s = greedyCloudMatch(candidate, g.template)
+                if (s < bestScore) { bestScore = s; best = g }
+            }
+        }
+        return best?.takeIf { bestScore / N.toFloat() < CONFLICT_THRESHOLD }
+    }
+
+    // See findConflicting: MATCH_THRESHOLD plus room for the margin rule
+    private const val CONFLICT_THRESHOLD = 0.08f
+
     private fun resample(points: List<NormalizedPoint>, n: Int): List<NormalizedPoint> {
         if (points.size < 2) return List(n) { points.firstOrNull() ?: NormalizedPoint(0f, 0f) }
         val total = pathLength(points)

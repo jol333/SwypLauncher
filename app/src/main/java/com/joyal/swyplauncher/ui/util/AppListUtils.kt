@@ -4,6 +4,14 @@ import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.ui.model.AppListItem
 
+/** The catch-all category: always listed last. */
+private const val OTHER_CATEGORY = "Other"
+
+// Categories in display order: "Other" last, the rest alphabetically. Case-insensitive, since
+// categories the user names sit among the built-in capitalized ones.
+private val categoryOrder: Comparator<String> =
+    compareBy<String> { it == OTHER_CATEGORY }.thenBy(String.CASE_INSENSITIVE_ORDER) { it }
+
 /**
  * Sorts apps based on the specified sort order.
  * For CATEGORY sort, returns a flat list with "Other" category at the bottom.
@@ -20,8 +28,7 @@ fun sortApps(
             usageMap[it.getIdentifier()] ?: usageMap[it.packageName] ?: 0
         }
         AppSortOrder.CATEGORY -> apps.sortedWith(
-            compareBy<AppInfo> { if (it.category == "Other") "zzz" else it.category }
-                .thenBy { it.sortKey }
+            compareBy(categoryOrder) { app: AppInfo -> app.category }.thenBy { it.sortKey }
         )
         // Newest install first; apps from the same package (same install time) stay together
         AppSortOrder.INSTALL_DATE -> apps.sortedWith(
@@ -37,18 +44,21 @@ fun sortApps(
  *
  * @param isSearching When true, category headers are hidden even in CATEGORY sort mode
  * @param gridSize Number of columns in the grid (used to determine if divider should be shown)
+ * @param showAllAppsHeader When true (the unfiltered list only: no query, gesture or letter),
+ *   the first row is followed by the "All Apps" header instead of a divider
  */
 fun combineAppListsWithHeaders(
     smartApps: List<AppInfo>,
     allApps: List<AppInfo>,
     sortOrder: AppSortOrder,
     isSearching: Boolean = false,
-    gridSize: Int = 4
+    gridSize: Int = 4,
+    showAllAppsHeader: Boolean = false
 ): List<AppListItem> {
-    val smartIdentifiers = smartApps.map { it.getIdentifier() }.toSet()
+    val smartIdentifiers = smartApps.mapTo(HashSet()) { it.getIdentifier() }
     var remainingApps = allApps.filter { it.getIdentifier() !in smartIdentifiers }
 
-    val result = mutableListOf<AppListItem>()
+    val result = ArrayList<AppListItem>(allApps.size + smartApps.size + 16)
 
     // Add smart apps first (without headers)
     smartApps.forEach { result.add(AppListItem.App(it)) }
@@ -64,28 +74,29 @@ fun combineAppListsWithHeaders(
         fillers.forEach { result.add(AppListItem.App(it)) }
 
         // Remove fillers from remaining apps for subsequent processing
-        val fillerIds = fillers.map { it.getIdentifier() }.toSet()
+        val fillerIds = fillers.mapTo(HashSet()) { it.getIdentifier() }
         remainingApps = remainingApps.filter { it.getIdentifier() !in fillerIds }
 
-        // No divider since we filled with regular apps
+        // No divider since we filled with regular apps; the header still marks the full list
+        if (showAllAppsHeader && remainingApps.isNotEmpty()) {
+            result.add(AppListItem.AllAppsHeader)
+        }
     } else if (smartApps.isNotEmpty() && remainingApps.isNotEmpty()) {
-        // Smart apps filled the row (or more), and there are more apps, show divider
-        result.add(AppListItem.Divider)
+        // Smart apps filled the row (or more), and there are more apps: mark the boundary
+        result.add(
+            if (showAllAppsHeader) AppListItem.AllAppsHeader
+            else AppListItem.Divider
+        )
     }
 
     // Add remaining apps with category headers if CATEGORY sort AND not searching
     if (sortOrder == AppSortOrder.CATEGORY && remainingApps.isNotEmpty() && !isSearching) {
         val groupedByCategory = remainingApps
-            .sortedWith(compareBy<AppInfo> { it.category }.thenBy { it.sortKey })
+            .sortedWith(compareBy(categoryOrder) { app: AppInfo -> app.category }.thenBy { it.sortKey })
             .groupBy { it.category }
 
-        // Sort categories alphabetically, but put "Other" at the end
-        val sortedCategories = groupedByCategory.keys.sortedWith(compareBy {
-            if (it == "Other") "zzz" else it // "zzz" ensures "Other" comes last
-        })
-
-        sortedCategories.forEach { category ->
-            val apps = groupedByCategory[category] ?: emptyList()
+        // Already in display order: groupBy keeps the sorted order of first appearance
+        groupedByCategory.forEach { (category, apps) ->
             result.add(AppListItem.CategoryHeader(category))
             apps.forEach { result.add(AppListItem.App(it)) }
         }

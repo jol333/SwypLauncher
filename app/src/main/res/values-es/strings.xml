@@ -355,4 +355,88 @@
     <string name="handwriting_model_error_download_generic">No se pudo descargar el modelo de reconocimiento de escritura. Inténtalo de nuevo.</string>
     <string name="handwriting_model_error_check_status">No se pudo comprobar el estado del modelo. Inténtalo de nuevo.</string>
     <string name="handwriting_model_error_init">No se pudo inicializar el reconocimiento de escritura. Inténtalo de nuevo.</string>
+
+    <!-- Multi-select in the assistant ("All Apps" header) -->
+    <string name="all_apps">Todas las apps</string>
+    <string name="select_apps">Seleccionar apps</string>
+    <string name="done_selecting">Terminar selección</string>
+    <string name="sort_apps_by_title">Ordenar apps por</string>
+    <string name="select_category">Seleccionar todo en %1$s</string>
+    <string name="deselect_category">Deseleccionar todo en %1$s</string>
+    <string name="select_apps_hint">Toca las apps para seleccionarlas</string>
+    <string name="select_all">Seleccionar todo</string>
+    <string name="deselect_all">Deseleccionar todo</string>
+    <string name="action_hide">Ocultar</string>
+    <string name="action_unhide">Mostrar</string>
+    <string name="action_category">Categoría</string>
+    <string name="action_magic_word">Palabra mágica</string>
+    <string name="action_gesture">Gesto</string>
+    <string name="new_category_title">Nueva categoría</string>
+    <string name="category_name_placeholder">Nombre de la categoría</string>
+    <string name="or_move_to">O mover a</string>
+    <string name="reset_to_own_categories">Devolver a sus propias categorías</string>
+    <string name="move">Mover</string>
+    <string name="gesture_single_stroke_hint">Dibújalo de un solo trazo, sin levantar el dedo</string>
+    <string name="gesture_conflict">Se parece a un gesto que ya tienes. Dibuja algo distinto o añade estas apps a ese gesto.</string>
+    <string name="add_to_that_gesture">Añadir</string>
+    <plurals name="apps_selected_count">
+        <item quantity="one">%d seleccionada</item>
+        <item quantity="other">%d seleccionadas</item>
+        <item quantity="many">%d seleccionadas</item>
+    </plurals>
+    <plurals name="bulk_apps_hidden">
+        <item quantity="one">%d app ocultada</item>
+        <item quantity="other">%d apps ocultadas</item>
+        <item quantity="many">%d apps ocultadas</item>
+    </plurals>
+    <plurals name="bulk_apps_unhidden">
+        <item quantity="one">%d app visible de nuevo</item>
+        <item quantity="other">%d apps visibles de nuevo</item>
+        <item quantity="many">%d apps visibles de nuevo</item>
+    </plurals>
+    <plurals name="bulk_category_reset">
+        <item quantity="one">%d app vuelve a su propia categoría</item>
+        <item quantity="other">%d apps vuelven a sus propias categorías</item>
+        <item quantity="many">%d apps vuelven a sus propias categorías</item>
+    </plurals>
+    <plurals name="bulk_moved_to_category">
+        <item quantity="one">%1$d app movida a %2$s</item>
+        <item quantity="other">%1$d apps movidas a %2$s</item>
+        <item quantity="many">%1$d apps movidas a %2$s</item>
+    </plurals>
+    <plurals name="bulk_magic_word_set">
+        <item quantity="one">Escribe «%2$s» para ver %1$d app</item>
+        <item quantity="other">Escribe «%2$s» para ver %1$d apps</item>
+        <item quantity="many">Escribe «%2$s» para ver %1$d apps</item>
+    </plurals>
+    <plurals name="bulk_gesture_saved">
+        <item quantity="one">Gesto guardado para %d app</item>
+        <item quantity="other">Gesto guardado para %d apps</item>
+        <item quantity="many">Gesto guardado para %d apps</item>
+    </plurals>
+    <plurals name="bulk_gesture_apps_added">
+        <item quantity="one">%d app añadida al gesto</item>
+        <item quantity="other">%d apps añadidas al gesto</item>
+        <item quantity="many">%d apps añadidas al gesto</item>
+    </plurals>
+    <plurals name="new_category_message">
+        <item quantity="one">Agrupa %d app con un nombre nuevo o muévela a una categoría que ya tengas.</item>
+        <item quantity="other">Agrupa estas %d apps con un nombre nuevo o muévelas a una categoría que ya tengas.</item>
+        <item quantity="many">Agrupa estas %d apps con un nombre nuevo o muévelas a una categoría que ya tengas.</item>
+    </plurals>
+    <plurals name="magic_word_bulk_message">
+        <item quantity="one">Escribe esta palabra en la búsqueda para ver la %d app seleccionada.</item>
+        <item quantity="other">Escribe esta palabra en la búsqueda para ver las %d apps seleccionadas.</item>
+        <item quantity="many">Escribe esta palabra en la búsqueda para ver las %d apps seleccionadas.</item>
+    </plurals>
+    <plurals name="magic_word_exists_merge">
+        <item quantity="one">«%1$s» ya muestra %2$d app. Se le añadirán las apps seleccionadas.</item>
+        <item quantity="other">«%1$s» ya muestra %2$d apps. Se le añadirán las apps seleccionadas.</item>
+        <item quantity="many">«%1$s» ya muestra %2$d apps. Se le añadirán las apps seleccionadas.</item>
+    </plurals>
+    <plurals name="gesture_bulk_message">
+        <item quantity="one">Dibuja una forma que muestre la %d app seleccionada en la búsqueda a mano</item>
+        <item quantity="other">Dibuja una forma que muestre las %d apps seleccionadas en la búsqueda a mano</item>
+        <item quantity="many">Dibuja una forma que muestre las %d apps seleccionadas en la búsqueda a mano</item>
+    </plurals>
 </resources>

@@ -128,6 +128,17 @@ fun IndexModeScreen(
         onDismiss()
     }
 
+    // Hiding every app of the open letter at once (multi-select) leaves nothing to show for it:
+    // back to the letter grid, as hiding its last app one by one does
+    LaunchedEffect(isExpanded, selectedLetter, availableLetters) {
+        if (isExpanded && selectedLetter != null && availableLetters.isNotEmpty() &&
+            selectedLetter !in availableLetters
+        ) {
+            indexViewModel.reset()
+            launcherViewModel.resetFilterIndex()
+        }
+    }
+
     // Render content immediately with cached data - no loading spinner
     Column(
         modifier = Modifier
@@ -305,7 +316,8 @@ fun IndexModeScreen(
                                 launcherState.apps,
                                 sortOrder,
                                 isSearching = false,
-                                gridSize = gridSize
+                                gridSize = gridSize,
+                                showAllAppsHeader = true
                             )
                         }
                     }
@@ -339,7 +351,9 @@ fun IndexModeScreen(
                             }
                         },
                         onAddShortcut = onAddShortcut,
-                        onShowAllApps = { launcherViewModel.revealAllApps() }
+                        onShowAllApps = { launcherViewModel.revealAllApps() },
+                        sortOrder = sortOrder,
+                        onSortOrderChange = launcherViewModel::setAppSortOrder
                     )
                 }
             }
@@ -366,7 +380,9 @@ private fun IndexCollapsedAppsArea(
     onLaunchApp: (AppInfo) -> Unit,
     onHideApp: (AppInfo) -> Unit,
     onAddShortcut: ((String) -> Unit)?,
-    onShowAllApps: () -> Unit
+    onShowAllApps: () -> Unit,
+    sortOrder: com.joyal.swyplauncher.domain.repository.AppSortOrder,
+    onSortOrderChange: (com.joyal.swyplauncher.domain.repository.AppSortOrder) -> Unit
 ) {
     if (deferFullList) {
         // No apps composed — just the "Show all apps" button inside a scroll container so an
@@ -400,7 +416,9 @@ private fun IndexCollapsedAppsArea(
                     onAddShortcut = onAddShortcut,
                     contentPadding = PaddingValues(bottom = 100.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    centerItems = true
+                    centerItems = true,
+                    sortOrder = sortOrder,
+                    onSortOrderChange = onSortOrderChange
                 )
             }
         }
@@ -540,7 +558,9 @@ private fun IndexLetterPager(
                 onAddShortcut = onAddShortcut,
                 contentPadding = PaddingValues(bottom = 100.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                centerItems = true
+                centerItems = true,
+                // Neighbouring letters are composed too; "Select all" follows the one in view
+                isSelectionTarget = page == pagerState.currentPage
             )
         }
     }

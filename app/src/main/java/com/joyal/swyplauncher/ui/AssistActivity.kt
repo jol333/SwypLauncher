@@ -120,6 +120,10 @@ import com.joyal.swyplauncher.ui.screens.KeyboardModeScreen
 import com.joyal.swyplauncher.ui.screens.VoiceModeScreen
 import com.joyal.swyplauncher.domain.usecase.GetInstalledAppsUseCase
 import com.joyal.swyplauncher.ui.components.AppIconPicker
+import com.joyal.swyplauncher.ui.components.AppSelectionState
+import com.joyal.swyplauncher.ui.components.LocalAppSelection
+import com.joyal.swyplauncher.ui.components.glassBackdropSource
+import com.joyal.swyplauncher.ui.components.rememberGlassBackdrop
 import com.joyal.swyplauncher.ui.components.LocalAppIconPicker
 import com.joyal.swyplauncher.ui.components.rememberAppIconPicker
 import com.joyal.swyplauncher.ui.theme.SwypLauncherTheme
@@ -194,7 +198,12 @@ class AssistActivity : AppCompatActivity() {
             SwypLauncherTheme {
                 // "Change icon" in any app's long-press menu opens the picker hosted below
                 val iconPicker = rememberAppIconPicker(iconPackRepository)
-                CompositionLocalProvider(LocalAppIconPicker provides iconPicker) {
+                // Multi-select ("All Apps" → select), shared by every mode's grid and the action bar
+                val appSelection = remember { AppSelectionState() }
+                CompositionLocalProvider(
+                    LocalAppIconPicker provides iconPicker,
+                    LocalAppSelection provides appSelection
+                ) {
                     AssistantScreen(
                         onDismiss = ::finish,
                         activity = this,
@@ -203,6 +212,7 @@ class AssistActivity : AppCompatActivity() {
                         shortcutSearchRepository = shortcutSearchRepository,
                         iconPackRepository = iconPackRepository,
                         iconPicker = iconPicker,
+                        appSelection = appSelection,
                         initialMode = initialMode
                     )
                 }
@@ -257,6 +267,7 @@ fun AssistantScreen(
     shortcutSearchRepository: com.joyal.swyplauncher.domain.repository.ShortcutSearchRepository,
     iconPackRepository: com.joyal.swyplauncher.domain.repository.IconPackRepository,
     iconPicker: AppIconPicker,
+    appSelection: AppSelectionState,
     initialMode: LauncherMode? = null,
     launcherViewModel: LauncherViewModel = hiltViewModel(),
     modeViewModel: ModeViewModel = hiltViewModel()
@@ -727,6 +738,9 @@ fun AssistantScreen(
                                 .toDp() - cornerRadius).coerceAtLeast(0.dp)
                         }
 
+                        // What the multi-select bar shows blurred through it: the mode pager
+                        val selectionBackdrop = rememberGlassBackdrop()
+
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -755,9 +769,13 @@ fun AssistantScreen(
                                         state = pagerState,
                                         modifier = Modifier
                                             .fillMaxHeight()
-                                            .weight(1f),
+                                            .weight(1f)
+                                            .glassBackdropSource(selectionBackdrop) {
+                                                appSelection.isActive && blurEnabled
+                                            },
                                         beyondViewportPageCount = 0,
-                                        userScrollEnabled = modes.size > 1
+                                        // A swipe to another mode would drop the selection
+                                        userScrollEnabled = modes.size > 1 && !appSelection.isActive
                                     ) { page ->
                                         when (val mode = modes[page]) {
                                             LauncherMode.HANDWRITING -> HandwritingModeScreen(
@@ -823,9 +841,13 @@ fun AssistantScreen(
                                         state = pagerState,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .weight(1f),
+                                            .weight(1f)
+                                            .glassBackdropSource(selectionBackdrop) {
+                                                appSelection.isActive && blurEnabled
+                                            },
                                         beyondViewportPageCount = 0,
-                                        userScrollEnabled = modes.size > 1
+                                        // A swipe to another mode would drop the selection
+                                        userScrollEnabled = modes.size > 1 && !appSelection.isActive
                                     ) { page ->
                                         when (val mode = modes[page]) {
                                             LauncherMode.HANDWRITING -> HandwritingModeScreen(
@@ -895,6 +917,16 @@ fun AssistantScreen(
                                     )
                                 }
                             }
+
+                            // Multi-select action bar, Undo pill and the actions' dialogs
+                            com.joyal.swyplauncher.ui.screens.AppSelectionHost(
+                                selection = appSelection,
+                                launcherViewModel = launcherViewModel,
+                                selectedMode = selectedMode,
+                                isBlurEnabled = blurEnabled,
+                                backdrop = selectionBackdrop,
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            )
 
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = showHiddenApps,

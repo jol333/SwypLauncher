@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joyal.swyplauncher.domain.model.LauncherMode
+import com.joyal.swyplauncher.ui.components.LocalAppSelection
 import com.joyal.swyplauncher.ui.viewmodel.KeyboardViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 
@@ -61,6 +63,10 @@ fun KeyboardModeScreen(
     val loadAllAppsOnOpen by launcherViewModel.loadAllAppsOnOpen.collectAsState()
     val allAppsRevealed by launcherViewModel.allAppsRevealed.collectAsState()
     val sortOrder by launcherViewModel.appSortOrder.collectAsState()
+    // While picking apps, a search that narrows to one app must not open it. Read through
+    // rememberUpdatedState, not as an effect key: leaving selection must not re-run the effect
+    // (that would open the app the moment the user presses Done)
+    val selectionActive by rememberUpdatedState(LocalAppSelection.current?.isActive == true)
     val searchQuery = keyboardState.searchQuery
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -122,12 +128,13 @@ fun KeyboardModeScreen(
         autoOpenSingleResult,
         searchQuery
     ) {
-        if (!autoOpenSingleResult || searchQuery.isEmpty()) return@LaunchedEffect
+        if (!autoOpenSingleResult || searchQuery.isEmpty() || selectionActive) return@LaunchedEffect
         val apps = launcherState.keyboardFilteredApps
         val shortcuts = launcherState.keyboardShortcutResults
         // Only auto-open when the total (apps + shortcuts) is exactly one result
         if (apps.size + shortcuts.size != 1) return@LaunchedEffect
         kotlinx.coroutines.delay(300) // Small delay to avoid accidental opens
+        if (selectionActive) return@LaunchedEffect // selection started during the delay
         if (apps.size == 1) {
             val app = apps[0]
             launcherViewModel.launchApp(app.packageName, app.activityName)

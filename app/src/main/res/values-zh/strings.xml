@@ -352,4 +352,64 @@
     <string name="handwriting_model_error_download_generic">手写识别模型下载失败，请重试。</string>
     <string name="handwriting_model_error_check_status">检查模型状态失败，请重试。</string>
     <string name="handwriting_model_error_init">初始化手写识别失败，请重试。</string>
+
+    <!-- Multi-select in the assistant ("All Apps" header) -->
+    <string name="all_apps">所有应用</string>
+    <string name="select_apps">选择应用</string>
+    <string name="done_selecting">结束选择</string>
+    <string name="sort_apps_by_title">应用排序方式</string>
+    <string name="select_category">全选 %1$s</string>
+    <string name="deselect_category">取消全选 %1$s</string>
+    <string name="select_apps_hint">点按应用以选择</string>
+    <string name="select_all">全选</string>
+    <string name="deselect_all">取消全选</string>
+    <string name="action_hide">隐藏</string>
+    <string name="action_unhide">取消隐藏</string>
+    <string name="action_category">类别</string>
+    <string name="action_magic_word">快捷指令</string>
+    <string name="action_gesture">手势</string>
+    <string name="new_category_title">新建类别</string>
+    <string name="category_name_placeholder">类别名称</string>
+    <string name="or_move_to">或移至</string>
+    <string name="reset_to_own_categories">恢复原有类别</string>
+    <string name="move">移动</string>
+    <string name="gesture_single_stroke_hint">一笔画完，中途不要抬起手指</string>
+    <string name="gesture_conflict">这看起来像你已有的手势。请画个不同的形状，或把这些应用添加到那个手势。</string>
+    <string name="add_to_that_gesture">添加到该手势</string>
+    <plurals name="apps_selected_count">
+        <item quantity="other">已选 %d 个</item>
+    </plurals>
+    <plurals name="bulk_apps_hidden">
+        <item quantity="other">已隐藏 %d 个应用</item>
+    </plurals>
+    <plurals name="bulk_apps_unhidden">
+        <item quantity="other">已取消隐藏 %d 个应用</item>
+    </plurals>
+    <plurals name="bulk_category_reset">
+        <item quantity="other">%d 个应用已恢复原有类别</item>
+    </plurals>
+    <plurals name="bulk_moved_to_category">
+        <item quantity="other">已将 %1$d 个应用移至 %2$s</item>
+    </plurals>
+    <plurals name="bulk_magic_word_set">
+        <item quantity="other">输入“%2$s”即可看到 %1$d 个应用</item>
+    </plurals>
+    <plurals name="bulk_gesture_saved">
+        <item quantity="other">已为 %d 个应用保存手势</item>
+    </plurals>
+    <plurals name="bulk_gesture_apps_added">
+        <item quantity="other">已将 %d 个应用添加到手势</item>
+    </plurals>
+    <plurals name="new_category_message">
+        <item quantity="other">为这 %d 个应用起个新的类别名，或移至已有类别。</item>
+    </plurals>
+    <plurals name="magic_word_bulk_message">
+        <item quantity="other">在搜索中输入此词即可看到所选的 %d 个应用。</item>
+    </plurals>
+    <plurals name="magic_word_exists_merge">
+        <item quantity="other">“%1$s”已显示 %2$d 个应用，所选应用将添加进去。</item>
+    </plurals>
+    <plurals name="gesture_bulk_message">
+        <item quantity="other">画一个形状，在手写搜索中显示所选的 %d 个应用</item>
+    </plurals>
 </resources>

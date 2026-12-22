@@ -2,12 +2,15 @@ package com.joyal.swyplauncher.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,9 +27,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,20 +39,31 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.domain.model.LauncherMode
@@ -55,6 +71,11 @@ import com.joyal.swyplauncher.domain.model.ShortcutIcon
 import com.joyal.swyplauncher.domain.model.ShortcutSearchItem
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.ui.components.AppIconItem
+import com.joyal.swyplauncher.ui.components.AllAppsHeaderRow
+import com.joyal.swyplauncher.ui.components.AppSelectionState
+import com.joyal.swyplauncher.ui.components.dragToSelect
+import com.joyal.swyplauncher.ui.components.rememberDragSelectState
+import com.joyal.swyplauncher.ui.components.LocalAppSelection
 import com.joyal.swyplauncher.ui.components.ShortcutIconItem
 import com.joyal.swyplauncher.ui.components.InteractiveCurrencyConverter
 import com.joyal.swyplauncher.ui.components.InteractiveTimeZoneConverter
@@ -113,7 +134,50 @@ fun AppResultGrid(
     horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(24.dp),
     centerItems: Boolean = false,
+    // The "All Apps" header's sort action (left out when onSortOrderChange is null)
+    sortOrder: AppSortOrder = AppSortOrder.NAME,
+    onSortOrderChange: ((AppSortOrder) -> Unit)? = null,
+    // False for a grid that is composed but not the one in view (a neighbouring Index letter
+    // page): "Select all" then keeps applying to the grid the user is looking at
+    isSelectionTarget: Boolean = true,
 ) {
+    val selection = LocalAppSelection.current
+    val selectionActive = selection?.isActive == true
+    val haptics = LocalHapticFeedback.current
+
+    // "Select all" selects from whatever this grid is showing (the full list, or search results)
+    if (selection != null && isSelectionTarget) {
+        DisposableEffect(selection, items) {
+            selection.registerVisible(items)
+            onDispose { selection.unregisterVisible(items) }
+        }
+    }
+    // Starting selection closes an open long-press menu
+    if (selectionActive) {
+        LaunchedEffect(Unit) { onSetSelectedIndex(-1) }
+    }
+
+    // Room under the last row for the floating selection bar
+    val layoutDirection = LocalLayoutDirection.current
+    val gridPadding = if (selectionActive) {
+        remember(contentPadding, layoutDirection) {
+            PaddingValues(
+                start = contentPadding.calculateStartPadding(layoutDirection),
+                top = contentPadding.calculateTopPadding(),
+                end = contentPadding.calculateEndPadding(layoutDirection),
+                bottom = contentPadding.calculateBottomPadding() + SelectionBarClearance
+            )
+        }
+    } else contentPadding
+
+    // Long-press an app and drag to select a run of apps (selection mode only, so nothing is
+    // installed on the grid otherwise)
+    val dragSelect = if (selectionActive) {
+        rememberDragSelectState(selection, items) { index ->
+            (items.getOrNull(index) as? AppListItem.App)?.appInfo?.getIdentifier()
+        }
+    } else null
+
     Box(modifier = modifier.fillMaxSize()) {
         // derivedStateOf: the scroll offset changes on every scrolled pixel, but this only needs
         // to recompose when the answer flips.
@@ -126,10 +190,16 @@ fun AppResultGrid(
         LazyVerticalGrid(
             columns = GridCells.Fixed(gridSize),
             state = gridState,
-            contentPadding = contentPadding,
+            contentPadding = gridPadding,
             horizontalArrangement = horizontalArrangement,
             verticalArrangement = verticalArrangement,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (dragSelect != null) {
+                        Modifier.dragToSelect(dragSelect, gridState, gridPadding, layoutDirection)
+                    } else Modifier
+                )
         ) {
             items(
                 count = items.size,
@@ -141,12 +211,14 @@ fun AppResultGrid(
                         is AppListItem.CategoryHeader -> "header_${item.category}"
                         // Index-suffixed: the apps/shortcuts sections can each contribute one
                         is AppListItem.Divider -> "divider_$index"
+                        is AppListItem.AllAppsHeader -> "all_apps_header"
                     }
                 },
                 span = { index ->
                     when (items[index]) {
                         is AppListItem.CategoryHeader -> GridItemSpan(gridSize)
                         is AppListItem.Divider -> GridItemSpan(gridSize)
+                        is AppListItem.AllAppsHeader -> GridItemSpan(gridSize)
                         is AppListItem.App -> GridItemSpan(1)
                         is AppListItem.Shortcut -> GridItemSpan(1)
                     }
@@ -158,25 +230,60 @@ fun AppResultGrid(
                         is AppListItem.Shortcut -> 1
                         is AppListItem.CategoryHeader -> 2
                         is AppListItem.Divider -> 3
+                        is AppListItem.AllAppsHeader -> 4
                     }
                 }
             ) { index ->
                 when (val item = items[index]) {
-                    is AppListItem.CategoryHeader -> CategoryHeaderRow(item.category)
+                    is AppListItem.CategoryHeader -> {
+                        val afterAllApps = items.getOrNull(index - 1) is AppListItem.AllAppsHeader
+                        if (selectionActive) {
+                            SelectableCategoryHeaderRow(item.category, afterAllApps, items, index, selection)
+                        } else {
+                            CategoryHeaderRow(item.category, afterAllApps)
+                        }
+                    }
 
                     is AppListItem.Divider -> HorizontalDivider(
                         modifier = Modifier.padding(vertical = 8.dp),
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
                     )
 
+                    is AppListItem.AllAppsHeader -> AllAppsHeaderRow(
+                        sortOrder = sortOrder,
+                        onSortOrderChange = onSortOrderChange,
+                        selection = selection
+                    )
+
                     is AppListItem.App -> {
-                        val isHidden = item.appInfo.getIdentifier() in hiddenAppIds
+                        val id = item.appInfo.getIdentifier()
+                        val isHidden = id in hiddenAppIds
+                        // Per-cell derived state: a toggle elsewhere re-evaluates this lookup
+                        // but recomposes only the cell whose answer changed
+                        val isSelected = if (selectionActive) {
+                            val selected by remember(selection, id) {
+                                derivedStateOf { selection.isSelected(id) }
+                            }
+                            selected
+                        } else false
+                        val toggle = {
+                            selection?.toggle(id)
+                            haptics.performHapticFeedback(
+                                if (isSelected) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
+                            )
+                        }
                         val appIcon: @Composable () -> Unit = {
                             AppIconItem(
                                 app = item.appInfo,
-                                onClick = { onLaunchApp(item.appInfo) },
-                                showBadge = item.appInfo.getIdentifier() == newlyInstalledAppPackage,
-                                onLongClick = { onSetSelectedIndex(index) },
+                                onClick = if (selectionActive) toggle else ({ onLaunchApp(item.appInfo) }),
+                                // A hidden app shown by search is dimmed, to tell it apart
+                                modifier = if (isHidden) Modifier.alpha(HiddenAppAlpha) else Modifier,
+                                showBadge = id == newlyInstalledAppPackage,
+                                // In selection mode a long-press starts drag to select there
+                                // (and toggles the app, so a hold without a drag still toggles)
+                                onLongClick = if (dragSelect != null) {
+                                    { dragSelect.begin(index) }
+                                } else ({ onSetSelectedIndex(index) }),
                                 showContextMenu = selectedAppIndex == index,
                                 onDismissMenu = { onSetSelectedIndex(-1) },
                                 onHide = {
@@ -189,9 +296,11 @@ fun AppResultGrid(
                                     onSetSelectedIndex(-1)
                                 },
                                 onAddShortcut = onAddShortcut?.let { callback ->
-                                    { callback(item.appInfo.getIdentifier()) }
+                                    { callback(id) }
                                 },
-                                cornerRadiusPercent = cornerRadius
+                                cornerRadiusPercent = cornerRadius,
+                                selectionMode = selectionActive,
+                                selected = isSelected
                             )
                         }
                         if (centerItems) {
@@ -205,14 +314,18 @@ fun AppResultGrid(
                     }
 
                     is AppListItem.Shortcut -> {
+                        // App shortcuts can't be selected (the bulk actions apply to apps), so
+                        // they step back and ignore taps while selecting
                         val shortcutIcon: @Composable () -> Unit = {
                             ShortcutIconItem(
                                 shortcut = item.shortcut,
-                                onClick = { onLaunchShortcut?.invoke(item.shortcut) },
+                                onClick = {
+                                    if (!selectionActive) onLaunchShortcut?.invoke(item.shortcut)
+                                },
                                 loadIcon = loadShortcutIcon ?: { null },
                                 cornerRadiusPercent = cornerRadius,
-                                onLongClick = { onSetSelectedIndex(index) },
-                                showContextMenu = selectedAppIndex == index,
+                                onLongClick = { if (!selectionActive) onSetSelectedIndex(index) },
+                                showContextMenu = !selectionActive && selectedAppIndex == index,
                                 onDismissMenu = { onSetSelectedIndex(-1) },
                                 onHide = {
                                     onHideShortcut?.invoke(item.shortcut)
@@ -223,14 +336,12 @@ fun AppResultGrid(
                                 }
                             )
                         }
-                        if (centerItems) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center
-                            ) { shortcutIcon() }
-                        } else {
-                            shortcutIcon()
-                        }
+                        Box(
+                            modifier = Modifier
+                                .then(if (centerItems) Modifier.fillMaxWidth() else Modifier)
+                                .then(if (selectionActive) Modifier.alpha(0.3f) else Modifier),
+                            contentAlignment = Alignment.Center
+                        ) { shortcutIcon() }
                     }
                 }
             }
@@ -253,14 +364,114 @@ fun AppResultGrid(
     }
 }
 
+/** Extra bottom padding a grid gets in selection mode, so its last row clears the action bar. */
+private val SelectionBarClearance = 80.dp
+
+/** How visible a hidden app is in search results (shown with "show hidden apps in search"). */
+private const val HiddenAppAlpha = 0.5f
+
+// Category titles: the row is a fixed height (the tap target in selection mode), and the grid's
+// 24dp row spacing sits around it. To keep a title with the apps it heads, it hangs into the
+// spacing below (~14dp from its text to the icons) and keeps clear of the group above (~36dp).
+// Right under "ALL APPS" it is pulled up, so the two titles read as one heading.
+private val CategoryHeaderHeight = 32.dp
+private val CategoryHeaderGapAbove = 6.dp
+private val CategoryHeaderOverhangBelow = 16.dp
+private val CategoryHeaderPullUpUnderAllApps = 12.dp
+
+/**
+ * Places a category header: the reported height leaves out [CategoryHeaderOverhangBelow] (and,
+ * under the "All Apps" header, [CategoryHeaderPullUpUnderAllApps]), so the grid spacing overlaps
+ * the header. The plain and selection-mode headers both use it, so their text never moves.
+ */
+private fun Modifier.categoryHeaderPlacement(afterAllAppsHeader: Boolean) =
+    layout { measurable, constraints ->
+        val gapAbove = if (afterAllAppsHeader) 0 else CategoryHeaderGapAbove.roundToPx()
+        val pullUp = if (afterAllAppsHeader) CategoryHeaderPullUpUnderAllApps.roundToPx() else 0
+        val placeable = measurable.measure(constraints)
+        val height = gapAbove + placeable.height - pullUp - CategoryHeaderOverhangBelow.roundToPx()
+        layout(placeable.width, height.coerceAtLeast(0)) {
+            placeable.place(0, gapAbove - pullUp)
+        }
+    }
+
 @Composable
-private fun CategoryHeaderRow(category: String) {
+private fun CategoryTitle(category: String, color: Color, modifier: Modifier = Modifier) {
     Text(
         text = category,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp, start = 4.dp)
+        style = MaterialTheme.typography.titleSmall,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
     )
+}
+
+@Composable
+private fun CategoryHeaderRow(category: String, afterAllAppsHeader: Boolean) {
+    Row(
+        modifier = Modifier
+            .categoryHeaderPlacement(afterAllAppsHeader)
+            .fillMaxWidth()
+            .height(CategoryHeaderHeight)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CategoryTitle(category, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+    }
+}
+
+/**
+ * A category header in selection mode: tapping it selects every app in the category (or clears
+ * them when all are selected). The apps under it are the ones up to the next non-app item.
+ */
+@Composable
+private fun SelectableCategoryHeaderRow(
+    category: String,
+    afterAllAppsHeader: Boolean,
+    items: List<AppListItem>,
+    headerIndex: Int,
+    selection: AppSelectionState
+) {
+    val haptics = LocalHapticFeedback.current
+    val ids = remember(items, headerIndex) {
+        buildList {
+            for (i in headerIndex + 1 until items.size) {
+                val item = items[i] as? AppListItem.App ?: break
+                add(item.appInfo.getIdentifier())
+            }
+        }
+    }
+    val allSelected by remember(selection, ids) {
+        derivedStateOf { ids.isNotEmpty() && ids.all { selection.isSelected(it) } }
+    }
+    val accent = MaterialTheme.colorScheme.primary
+    val label = stringResource(if (allSelected) R.string.deselect_category else R.string.select_category, category)
+    Row(
+        modifier = Modifier
+            .categoryHeaderPlacement(afterAllAppsHeader)
+            .fillMaxWidth()
+            .height(CategoryHeaderHeight)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClickLabel = label) {
+                selection.setSelected(ids, select = !allSelected)
+                haptics.performHapticFeedback(
+                    if (allSelected) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
+                )
+            }
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CategoryTitle(category, accent, Modifier.weight(1f))
+        Icon(
+            imageVector = if (allSelected) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+            contentDescription = null,
+            tint = if (allSelected) accent else Color.White.copy(alpha = 0.35f),
+            modifier = Modifier.size(20.dp)
+        )
+    }
 }
 
 /**
@@ -593,7 +804,9 @@ fun SearchModeResults(
                     appsToShow,
                     sortOrder,
                     isSearching = query.isNotEmpty(),
-                    gridSize = gridSize
+                    gridSize = gridSize,
+                    // Only the plain full list: a matched gesture filters with no text query
+                    showAllAppsHeader = query.isEmpty() && !forceShowShortcuts
                 )
                 // Shortcut matches follow the app matches, visually separated when both exist.
                 // A gesture match (forceShowShortcuts) surfaces them even with no text query.
@@ -631,7 +844,9 @@ fun SearchModeResults(
                 onHideShortcut = { launcherViewModel.hideShortcut(it) },
                 onSaveShortcutAlias = { shortcut, word ->
                     launcherViewModel.addShortcutAlias(word, shortcut)
-                }
+                },
+                sortOrder = sortOrder,
+                onSortOrderChange = launcherViewModel::setAppSortOrder
             )
         }
 

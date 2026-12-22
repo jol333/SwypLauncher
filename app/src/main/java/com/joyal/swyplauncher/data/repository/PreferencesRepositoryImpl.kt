@@ -8,6 +8,7 @@ import com.joyal.swyplauncher.domain.model.IconPackIcon
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -61,6 +62,40 @@ class PreferencesRepositoryImpl @Inject constructor(
         val current = getHiddenApps().toMutableSet()
         current.remove(identifier)
         prefs.edit { putStringSet(KEY_HIDDEN_APPS, current) }
+    }
+
+    // getStringSet's result must not be modified, hence the copies
+    override fun addHiddenApps(identifiers: Set<String>) {
+        if (identifiers.isEmpty()) return
+        prefs.edit { putStringSet(KEY_HIDDEN_APPS, getHiddenApps() + identifiers) }
+    }
+
+    override fun removeHiddenApps(identifiers: Set<String>) {
+        if (identifiers.isEmpty()) return
+        prefs.edit { putStringSet(KEY_HIDDEN_APPS, getHiddenApps() - identifiers) }
+    }
+
+    override fun getAppCategoryOverrides(): Map<String, String> {
+        // Read on every app-list build: nothing to parse for the (usual) user without any
+        val raw = prefs.getString(KEY_APP_CATEGORY_OVERRIDES, null) ?: return emptyMap()
+        return try {
+            val json = JSONObject(raw)
+            buildMap(json.length()) {
+                json.keys().forEach { id ->
+                    val category = json.optString(id)
+                    if (category.isNotBlank()) put(id, category)
+                }
+            }
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
+    override fun setAppCategoryOverrides(overrides: Map<String, String>) {
+        prefs.edit {
+            if (overrides.isEmpty()) remove(KEY_APP_CATEGORY_OVERRIDES)
+            else putString(KEY_APP_CATEGORY_OVERRIDES, JSONObject(overrides).toString())
+        }
     }
 
     override fun getGridSize(): Int = prefs.getInt(KEY_GRID_SIZE, 4)
@@ -360,5 +395,6 @@ class PreferencesRepositoryImpl @Inject constructor(
         private const val KEY_ICON_PACK = "icon_pack"
         private const val KEY_CORNER_RADIUS_BEFORE_ICON_PACK = "corner_radius_before_icon_pack"
         private const val KEY_APP_ICON_CHOICES = "app_icon_choices"
+        private const val KEY_APP_CATEGORY_OVERRIDES = "app_category_overrides"
     }
 }

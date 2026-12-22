@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +54,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.RecognitionResult
+import com.joyal.swyplauncher.ui.components.LocalAppSelection
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.ui.viewmodel.VoiceViewModel
 import com.joyal.swyplauncher.util.safeStartActivity
@@ -74,6 +76,9 @@ fun VoiceModeScreen(
     val autoOpenSingleResult by launcherViewModel.autoOpenSingleResult.collectAsState()
     val loadAllAppsOnOpen by launcherViewModel.loadAllAppsOnOpen.collectAsState()
     val allAppsRevealed by launcherViewModel.allAppsRevealed.collectAsState()
+    // While picking apps, speech that narrows to one app must not launch it. Read through
+    // rememberUpdatedState, not as an effect key: leaving selection must not re-run the effect
+    val selectionActive by rememberUpdatedState(LocalAppSelection.current?.isActive == true)
     val context = LocalContext.current
     val activity = context as? Activity
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -210,7 +215,7 @@ fun VoiceModeScreen(
         voiceState.recognitionResult,
         autoOpenSingleResult
     ) {
-        if (autoLaunched) return@LaunchedEffect
+        if (autoLaunched || selectionActive) return@LaunchedEffect
 
         val termFromResult = (voiceState.recognitionResult as? RecognitionResult.Success)
             ?.text
@@ -234,6 +239,7 @@ fun VoiceModeScreen(
         if (!isExactMatch) {
             if (!autoOpenSingleResult) return@LaunchedEffect
             kotlinx.coroutines.delay(500)
+            if (selectionActive) return@LaunchedEffect // selection started during the delay
         }
         autoLaunched = true
         voiceViewModel.stopListening()

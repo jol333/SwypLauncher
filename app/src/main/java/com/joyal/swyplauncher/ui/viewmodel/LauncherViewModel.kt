@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.AppInfo
+import com.joyal.swyplauncher.domain.model.CustomGesture
+import com.joyal.swyplauncher.domain.model.InkStroke
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.ShortcutIcon
 import com.joyal.swyplauncher.domain.model.ShortcutSearchItem
@@ -21,6 +23,7 @@ import com.joyal.swyplauncher.ui.state.LauncherUiState
 import com.joyal.swyplauncher.ui.state.TimeZoneResultState
 import com.joyal.swyplauncher.ui.state.UnitResultState
 import com.joyal.swyplauncher.util.CurrencyUtil
+import com.joyal.swyplauncher.util.GestureRecognizer
 import com.joyal.swyplauncher.util.TimeZoneUtil
 import com.joyal.swyplauncher.util.UnitData
 import com.joyal.swyplauncher.util.UnitUtil
@@ -250,7 +253,13 @@ class LauncherViewModel @Inject constructor(
         usageMapOverride: Map<String, Int>? = null
     ): AppLoadResult {
         val hiddenApps = preferencesRepository.getHiddenApps()
-        val (hiddenList, filteredApps) = allApps.partition { it.getIdentifier() in hiddenApps }
+        // Categories the user assigned replace the apps' own; nothing to do (no copies) without any
+        val categoryOverrides = preferencesRepository.getAppCategoryOverrides()
+        val categorizedApps = if (categoryOverrides.isEmpty()) allApps else allApps.map { app ->
+            val category = categoryOverrides[app.getIdentifier()]
+            if (category == null || category == app.category) app else app.copy(category = category)
+        }
+        val (hiddenList, filteredApps) = categorizedApps.partition { it.getIdentifier() in hiddenApps }
 
         val usageMap = usageMapOverride ?: recordAppUsageUseCase.getUsageMap()
         val sortOrder = preferencesRepository.getAppSortOrder()
@@ -1115,6 +1124,176 @@ class LauncherViewModel @Inject constructor(
         loadApps()
     }
 
+    // ---- Multi-select bulk actions ----------------------------------------------------------
+    // Each writes its preference once, refreshes the lists through loadApps() (which re-applies
+    // the active searches), and returns what it did with an undo that restores the previous value.
+    // They return null when there's nothing to change. Main thread (preferences are in memory).
+
+    /** What a bulk action did: a confirmation [message], and how to take it back. */
+    class BulkActionResult(val message: String, val undo: () -> Unit)
+
+    /** [ids] that are still installed apps: an app can be uninstalled while it is selected. */
+    private fun installedAmong(ids: Set<String>): Set<String> {
+        val state = _uiState.value
+        val installed = HashSet<String>(state.apps.size + state.searchableHiddenApps.size)
+        state.apps.forEach { installed.add(it.getIdentifier()) }
+        state.searchableHiddenApps.forEach { installed.add(it.getIdentifier()) }
+        return ids.filterTo(HashSet()) { it in installed }
+    }
+
+    private fun quantityString(id: Int, count: Int, vararg args: Any): String =
+        appContext.resources.getQuantityString(id, count, count, *args)
+
+    fun hideApps(ids: Set<String>): BulkActionResult? {
+        val toHide = installedAmong(ids) - preferencesRepository.getHiddenApps()
+        if (toHide.isEmpty()) return null
+        preferencesRepository.addHiddenApps(toHide)
+        loadApps()
+        // Same pointer to where hidden apps live as hiding a single app shows
+        _uiState.update { it.copy(showHideAppTooltip = true) }
+        return BulkActionResult(quantityString(R.plurals.bulk_apps_hidden, toHide.size)) {
+            preferencesRepository.removeHiddenApps(toHide)
+            loadApps()
+        }
+    }
+
+    fun unhideApps(ids: Set<String>): BulkActionResult? {
+        val toUnhide = ids intersect preferencesRepository.getHiddenApps()
+        if (toUnhide.isEmpty()) return null
+        preferencesRepository.removeHiddenApps(toUnhide)
+        loadApps()
+        return BulkActionResult(quantityString(R.plurals.bulk_apps_unhidden, toUnhide.size)) {
+            preferencesRepository.addHiddenApps(toUnhide)
+            loadApps()
+        }
+    }
+
+    /** Category names in use, in display order, for the "move to category" choices. */
+    fun categoryNames(): List<String> {
+        val state = _uiState.value
+        return (state.apps.asSequence() + state.searchableHiddenApps.asSequence())
+            .map { it.category }
+            .distinct()
+            .sortedWith(compareBy<String> { it == "Other" }.thenBy(String.CASE_INSENSITIVE_ORDER) { it })
+            .toList()
+    }
+
+    /** Whether any of [ids] is in a category the user assigned (so it can be put back). */
+    fun hasCategoryOverride(ids: Set<String>): Boolean {
+        val overrides = preferencesRepository.getAppCategoryOverrides()
+        return overrides.isNotEmpty() && ids.any { it in overrides }
+    }
+
+    /**
+     * Puts [ids] in the category [name] (trimmed; an existing category's spelling wins over a
+     * different case), or back in their own categories when [name] is null.
+     */
+    fun moveAppsToCategory(ids: Set<String>, name: String?): BulkActionResult? {
+        val targets = installedAmong(ids)
+        if (targets.isEmpty()) return null
+        val category = name?.let { normalizeCategoryName(it) ?: return null }
+        val before = preferencesRepository.getAppCategoryOverrides()
+        val after = before.toMutableMap()
+        if (category == null) {
+            targets.forEach { after.remove(it) }
+        } else {
+            // An app moved to its own category needs no override (and then shows no "reset")
+            val ownCategories = getCachedInstalledAppsUseCase()
+                .associateBy({ it.getIdentifier() }, { it.category })
+            targets.forEach { id ->
+                if (ownCategories[id] == category) after.remove(id) else after[id] = category
+            }
+        }
+        if (after == before) return null
+        preferencesRepository.setAppCategoryOverrides(after)
+        loadApps()
+        val message = if (category == null) {
+            quantityString(R.plurals.bulk_category_reset, targets.size)
+        } else {
+            quantityString(R.plurals.bulk_moved_to_category, targets.size, category)
+        }
+        return BulkActionResult(message) {
+            preferencesRepository.setAppCategoryOverrides(before)
+            loadApps()
+        }
+    }
+
+    /** [raw] trimmed with inner runs of spaces collapsed, in an existing category's spelling. */
+    private fun normalizeCategoryName(raw: String): String? {
+        val cleaned = raw.trim().replace(Regex("\\s+"), " ").take(MAX_CATEGORY_NAME_LENGTH).trim()
+        if (cleaned.isEmpty()) return null
+        return categoryNames().firstOrNull { it.equals(cleaned, ignoreCase = true) } ?: cleaned
+    }
+
+    /** How many apps [word] already shows as a magic word (0 if it isn't one), case-insensitively. */
+    fun magicWordAppCount(word: String): Int {
+        val trimmed = word.trim()
+        if (trimmed.isEmpty()) return 0
+        return preferencesRepository.getAppShortcuts().entries
+            .firstOrNull { it.key.equals(trimmed, ignoreCase = true) }?.value?.size ?: 0
+    }
+
+    /**
+     * Makes [word] a magic word for [ids]. An existing magic word (matched case-insensitively, as
+     * search does) keeps its apps and gains these. Rejects words the storage format can't hold.
+     */
+    fun addMagicWord(word: String, ids: Set<String>): BulkActionResult? {
+        val trimmed = word.trim()
+        if (!isValidMagicWord(trimmed)) return null
+        val targets = installedAmong(ids)
+        if (targets.isEmpty()) return null
+        val before = preferencesRepository.getAppShortcuts()
+        val key = before.keys.firstOrNull { it.equals(trimmed, ignoreCase = true) } ?: trimmed
+        val merged = before.toMutableMap().apply { put(key, before[key].orEmpty() + targets) }
+        preferencesRepository.setAppShortcuts(merged)
+        loadApps() // re-runs an active search that already equals the word
+        return BulkActionResult(quantityString(R.plurals.bulk_magic_word_set, targets.size, key)) {
+            preferencesRepository.setAppShortcuts(before)
+            loadApps()
+        }
+    }
+
+    /**
+     * The saved gesture too similar to [stroke] to be told apart from it in handwriting search,
+     * or null. Checked before saving a new one.
+     */
+    fun findConflictingGesture(stroke: InkStroke): CustomGesture? =
+        GestureRecognizer.findConflicting(listOf(stroke), preferencesRepository.getCustomGestures())
+
+    /** Saves [stroke] as a new gesture that shows [ids]. Null if the shape is unusable. */
+    fun addGesture(stroke: InkStroke, ids: Set<String>): BulkActionResult? {
+        val targets = installedAmong(ids)
+        if (targets.isEmpty()) return null
+        val template = GestureRecognizer.normalize(listOf(stroke))
+        if (template.size != GestureRecognizer.N) return null
+        val before = preferencesRepository.getCustomGestures()
+        val gesture = CustomGesture(
+            id = System.currentTimeMillis().toString(),
+            template = template,
+            previewStrokes = GestureRecognizer.normalizeStrokesForPreview(listOf(stroke)),
+            appIds = targets
+        )
+        preferencesRepository.setCustomGestures(before + gesture)
+        return BulkActionResult(quantityString(R.plurals.bulk_gesture_saved, targets.size)) {
+            preferencesRepository.setCustomGestures(before)
+        }
+    }
+
+    /** Adds [ids] to the saved gesture [gestureId] (drawing an existing gesture's shape again). */
+    fun addAppsToGesture(gestureId: String, ids: Set<String>): BulkActionResult? {
+        val targets = installedAmong(ids)
+        val before = preferencesRepository.getCustomGestures()
+        val existing = before.firstOrNull { it.id == gestureId } ?: return null
+        val added = targets - existing.appIds
+        if (added.isEmpty()) return null
+        preferencesRepository.setCustomGestures(
+            before.map { if (it.id == gestureId) it.copy(appIds = it.appIds + added) else it }
+        )
+        return BulkActionResult(quantityString(R.plurals.bulk_gesture_apps_added, added.size)) {
+            preferencesRepository.setCustomGestures(before)
+        }
+    }
+
     /** Loads the currently-hidden apps into state so they can be un-hidden. */
     fun getHiddenApps() {
         viewModelScope.launch {
@@ -1162,5 +1341,19 @@ class LauncherViewModel @Inject constructor(
     
     fun dismissHideAppTooltip() {
         _uiState.update { it.copy(showHideAppTooltip = false) }
+    }
+
+    companion object {
+        const val MAX_CATEGORY_NAME_LENGTH = 30
+        const val MIN_MAGIC_WORD_LENGTH = 2
+
+        // Magic words are stored as "word:id,id|word:…", so a word can't contain these
+        private const val MAGIC_WORD_RESERVED = ":|,"
+
+        fun isValidMagicWord(word: String): Boolean =
+            word.trim().length >= MIN_MAGIC_WORD_LENGTH && word.none { it in MAGIC_WORD_RESERVED }
+
+        /** [input] without the characters a magic word can't hold (for the text field). */
+        fun sanitizeMagicWordInput(input: String): String = input.filterNot { it in MAGIC_WORD_RESERVED }
     }
 }

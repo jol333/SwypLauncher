@@ -351,4 +351,76 @@
     <string name="handwriting_model_error_download_generic">Failed to download handwriting recognition model. Please try again.</string>
     <string name="handwriting_model_error_check_status">Failed to check model status. Please try again.</string>
     <string name="handwriting_model_error_init">Failed to initialize handwriting recognition. Please try again.</string>
+
+    <!-- Multi-select in the assistant ("All Apps" header) -->
+    <string name="all_apps">All Apps</string>
+    <string name="select_apps">Select apps</string>
+    <string name="done_selecting">Done selecting</string>
+    <string name="sort_apps_by_title">Sort apps by</string>
+    <string name="select_category">Select all in %1$s</string>
+    <string name="deselect_category">Deselect all in %1$s</string>
+    <string name="select_apps_hint">Tap apps to select them</string>
+    <string name="select_all">Select all</string>
+    <string name="deselect_all">Deselect all</string>
+    <string name="action_hide">Hide</string>
+    <string name="action_unhide">Unhide</string>
+    <string name="action_category">Category</string>
+    <string name="action_magic_word">Magic word</string>
+    <string name="action_gesture">Gesture</string>
+    <string name="new_category_title">New category</string>
+    <string name="category_name_placeholder">Category name</string>
+    <string name="or_move_to">Or move to</string>
+    <string name="reset_to_own_categories">Back to their own categories</string>
+    <string name="move">Move</string>
+    <string name="gesture_single_stroke_hint">Draw it in one stroke, without lifting your finger</string>
+    <string name="gesture_conflict">This looks like a gesture you already have. Draw something different, or add these apps to it.</string>
+    <string name="add_to_that_gesture">Add to it</string>
+    <plurals name="apps_selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="bulk_apps_hidden">
+        <item quantity="one">%d app hidden</item>
+        <item quantity="other">%d apps hidden</item>
+    </plurals>
+    <plurals name="bulk_apps_unhidden">
+        <item quantity="one">%d app unhidden</item>
+        <item quantity="other">%d apps unhidden</item>
+    </plurals>
+    <plurals name="bulk_category_reset">
+        <item quantity="one">%d app is back in its own category</item>
+        <item quantity="other">%d apps are back in their own categories</item>
+    </plurals>
+    <plurals name="bulk_moved_to_category">
+        <item quantity="one">Moved %1$d app to %2$s</item>
+        <item quantity="other">Moved %1$d apps to %2$s</item>
+    </plurals>
+    <plurals name="bulk_magic_word_set">
+        <item quantity="one">Type “%2$s” to see %1$d app</item>
+        <item quantity="other">Type “%2$s” to see %1$d apps</item>
+    </plurals>
+    <plurals name="bulk_gesture_saved">
+        <item quantity="one">Gesture saved for %d app</item>
+        <item quantity="other">Gesture saved for %d apps</item>
+    </plurals>
+    <plurals name="bulk_gesture_apps_added">
+        <item quantity="one">Added %d app to the gesture</item>
+        <item quantity="other">Added %d apps to the gesture</item>
+    </plurals>
+    <plurals name="new_category_message">
+        <item quantity="one">Group %d app under a new name, or move it to a category you have.</item>
+        <item quantity="other">Group these %d apps under a new name, or move them to a category you have.</item>
+    </plurals>
+    <plurals name="magic_word_bulk_message">
+        <item quantity="one">Type this word in search to see the %d selected app.</item>
+        <item quantity="other">Type this word in search to see the %d selected apps.</item>
+    </plurals>
+    <plurals name="magic_word_exists_merge">
+        <item quantity="one">“%1$s” already shows %2$d app. The selected apps will be added to it.</item>
+        <item quantity="other">“%1$s” already shows %2$d apps. The selected apps will be added to them.</item>
+    </plurals>
+    <plurals name="gesture_bulk_message">
+        <item quantity="one">Draw a shape to show the %d selected app in handwriting search</item>
+        <item quantity="other">Draw a shape to show the %d selected apps in handwriting search</item>
+    </plurals>
 </resources>

@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -61,6 +62,7 @@ import com.joyal.swyplauncher.domain.model.InkPoint
 import com.joyal.swyplauncher.domain.model.InkStroke
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.RecognitionResult
+import com.joyal.swyplauncher.ui.components.LocalAppSelection
 import com.joyal.swyplauncher.ui.viewmodel.HandwritingViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import kotlinx.coroutines.flow.first
@@ -95,6 +97,10 @@ fun HandwritingModeScreen(
     val loadAllAppsOnOpen by launcherViewModel.loadAllAppsOnOpen.collectAsState()
     val allAppsRevealed by launcherViewModel.allAppsRevealed.collectAsState()
     val sortOrder by launcherViewModel.appSortOrder.collectAsState()
+    // While picking apps, a search that narrows to one app must not open it. Read through
+    // rememberUpdatedState, not as an effect key: leaving selection must not re-run the effect
+    // (that would open the app the moment the user presses Done)
+    val selectionActive by rememberUpdatedState(LocalAppSelection.current?.isActive == true)
     val context = LocalContext.current
 
     // Track menu state outside of LazyGrid items to prevent state loss
@@ -201,7 +207,7 @@ fun HandwritingModeScreen(
         val hasActiveQuery =
             handwritingState.recognizedText.isNotEmpty() || matchedGesture != null
         
-        if (!autoOpenSingleResult || !hasActiveQuery) return@LaunchedEffect
+        if (!autoOpenSingleResult || !hasActiveQuery || selectionActive) return@LaunchedEffect
         
         val apps = launcherState.handwritingFilteredApps
         val shortcuts = launcherState.handwritingShortcutResults
@@ -210,6 +216,7 @@ fun HandwritingModeScreen(
         if (apps.size + shortcuts.size != 1) return@LaunchedEffect
         
         kotlinx.coroutines.delay(300) // Small delay to avoid accidental opens
+        if (selectionActive) return@LaunchedEffect // selection started during the delay
         if (apps.size == 1) {
             val app = apps[0]
             launcherViewModel.launchApp(app.packageName, app.activityName)

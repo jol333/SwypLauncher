@@ -8,4 +8,7 @@ sealed class AppListItem {
     data class App(val appInfo: AppInfo) : AppListItem()
     data class Shortcut(val shortcut: ShortcutSearchItem) : AppListItem()
     data object Divider : AppListItem()
+    // "All Apps" title row (with the select / sort actions) between the first row and the rest
+    // of the unfiltered list
+    data object AllAppsHeader : AppListItem()
 }

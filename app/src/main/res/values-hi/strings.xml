@@ -352,4 +352,76 @@
     <string name="handwriting_model_error_download_generic">हस्तलेखन पहचान मॉडल डाउनलोड करने में विफल। कृपया फिर से प्रयास करें।</string>
     <string name="handwriting_model_error_check_status">मॉडल की स्थिति जांचने में विफल। कृपया फिर से प्रयास करें।</string>
     <string name="handwriting_model_error_init">हस्तलेखन पहचान शुरू करने में विफल। कृपया फिर से प्रयास करें।</string>
+
+    <!-- Multi-select in the assistant ("All Apps" header) -->
+    <string name="all_apps">सभी Apps</string>
+    <string name="select_apps">Apps सिलेक्ट करें</string>
+    <string name="done_selecting">सिलेक्शन बंद करें</string>
+    <string name="sort_apps_by_title">Apps का क्रम</string>
+    <string name="select_category">%1$s के सभी सिलेक्ट करें</string>
+    <string name="deselect_category">%1$s के सभी अनसिलेक्ट करें</string>
+    <string name="select_apps_hint">सिलेक्ट करने के लिए Apps पर टैप करें</string>
+    <string name="select_all">सभी सिलेक्ट करें</string>
+    <string name="deselect_all">सभी अनसिलेक्ट करें</string>
+    <string name="action_hide">छिपाएं</string>
+    <string name="action_unhide">दिखाएं</string>
+    <string name="action_category">कैटेगरी</string>
+    <string name="action_magic_word">मैजिक वर्ड</string>
+    <string name="action_gesture">जेस्चर</string>
+    <string name="new_category_title">नई कैटेगरी</string>
+    <string name="category_name_placeholder">कैटेगरी का नाम</string>
+    <string name="or_move_to">या इसमें ले जाएं</string>
+    <string name="reset_to_own_categories">अपनी-अपनी कैटेगरी में वापस</string>
+    <string name="move">ले जाएं</string>
+    <string name="gesture_single_stroke_hint">उंगली उठाए बिना एक ही बार में बनाएं</string>
+    <string name="gesture_conflict">यह आपके किसी मौजूदा जेस्चर जैसा दिखता है। कुछ अलग बनाएं, या ये Apps उसी में जोड़ दें।</string>
+    <string name="add_to_that_gesture">उसमें जोड़ें</string>
+    <plurals name="apps_selected_count">
+        <item quantity="one">%d सिलेक्टेड</item>
+        <item quantity="other">%d सिलेक्टेड</item>
+    </plurals>
+    <plurals name="bulk_apps_hidden">
+        <item quantity="one">%d App छिपाया गया</item>
+        <item quantity="other">%d Apps छिपाए गए</item>
+    </plurals>
+    <plurals name="bulk_apps_unhidden">
+        <item quantity="one">%d App फिर से दिख रहा है</item>
+        <item quantity="other">%d Apps फिर से दिख रहे हैं</item>
+    </plurals>
+    <plurals name="bulk_category_reset">
+        <item quantity="one">%d App अपनी कैटेगरी में वापस</item>
+        <item quantity="other">%d Apps अपनी-अपनी कैटेगरी में वापस</item>
+    </plurals>
+    <plurals name="bulk_moved_to_category">
+        <item quantity="one">%1$d App %2$s में ले जाया गया</item>
+        <item quantity="other">%1$d Apps %2$s में ले जाए गए</item>
+    </plurals>
+    <plurals name="bulk_magic_word_set">
+        <item quantity="one">%1$d App देखने के लिए “%2$s” टाइप करें</item>
+        <item quantity="other">%1$d Apps देखने के लिए “%2$s” टाइप करें</item>
+    </plurals>
+    <plurals name="bulk_gesture_saved">
+        <item quantity="one">%d App के लिए जेस्चर सेव हुआ</item>
+        <item quantity="other">%d Apps के लिए जेस्चर सेव हुआ</item>
+    </plurals>
+    <plurals name="bulk_gesture_apps_added">
+        <item quantity="one">जेस्चर में %d App जोड़ा गया</item>
+        <item quantity="other">जेस्चर में %d Apps जोड़े गए</item>
+    </plurals>
+    <plurals name="new_category_message">
+        <item quantity="one">%d App को नए नाम से ग्रुप करें, या किसी मौजूदा कैटेगरी में ले जाएं।</item>
+        <item quantity="other">इन %d Apps को नए नाम से ग्रुप करें, या किसी मौजूदा कैटेगरी में ले जाएं।</item>
+    </plurals>
+    <plurals name="magic_word_bulk_message">
+        <item quantity="one">सर्च में यह वर्ड टाइप करने पर %d सिलेक्टेड App दिखेगा।</item>
+        <item quantity="other">सर्च में यह वर्ड टाइप करने पर %d सिलेक्टेड Apps दिखेंगे।</item>
+    </plurals>
+    <plurals name="magic_word_exists_merge">
+        <item quantity="one">“%1$s” पहले से %2$d App दिखाता है। सिलेक्टेड Apps उसमें जुड़ जाएंगे।</item>
+        <item quantity="other">“%1$s” पहले से %2$d Apps दिखाता है। सिलेक्टेड Apps उसमें जुड़ जाएंगे।</item>
+    </plurals>
+    <plurals name="gesture_bulk_message">
+        <item quantity="one">एक आकृति बनाएं जो हैंडराइटिंग सर्च में %d सिलेक्टेड App दिखाए</item>
+        <item quantity="other">एक आकृति बनाएं जो हैंडराइटिंग सर्च में %d सिलेक्टेड Apps दिखाए</item>
+    </plurals>
 </resources>

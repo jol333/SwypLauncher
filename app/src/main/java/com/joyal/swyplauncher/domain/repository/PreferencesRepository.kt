@@ -15,7 +15,15 @@ interface PreferencesRepository {
     fun getHiddenApps(): Set<String>
     fun addHiddenApp(identifier: String)
     fun removeHiddenApp(identifier: String)
-    
+    // Bulk variants for multi-select: one read and one write however many apps change
+    fun addHiddenApps(identifiers: Set<String>)
+    fun removeHiddenApps(identifiers: Set<String>)
+
+    // Categories the user assigned to apps (app identifier -> category name), shown instead of
+    // the app's own category in "sort by category". Set from multi-select in the assistant.
+    fun getAppCategoryOverrides(): Map<String, String>
+    fun setAppCategoryOverrides(overrides: Map<String, String>)
+
     fun getGridSize(): Int
     fun setGridSize(size: Int)
     

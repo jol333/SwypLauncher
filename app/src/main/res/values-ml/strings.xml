@@ -352,4 +352,76 @@
     <string name="handwriting_model_error_download_generic">കൈയക്ഷര തിരിച്ചറിയൽ മോഡൽ ഡൗൺലോഡ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="handwriting_model_error_check_status">മോഡൽ സ്റ്റാറ്റസ് പരിശോധിക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="handwriting_model_error_init">കൈയക്ഷര തിരിച്ചറിയൽ ആരംഭിക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.</string>
+
+    <!-- Multi-select in the assistant ("All Apps" header) -->
+    <string name="all_apps">എല്ലാ ആപ്പുകളും</string>
+    <string name="select_apps">ആപ്പുകൾ തിരഞ്ഞെടുക്കുക</string>
+    <string name="done_selecting">തിരഞ്ഞെടുപ്പ് നിർത്തുക</string>
+    <string name="sort_apps_by_title">ആപ്പുകൾ ക്രമീകരിക്കുക</string>
+    <string name="select_category">%1$s ലെ എല്ലാം തിരഞ്ഞെടുക്കുക</string>
+    <string name="deselect_category">%1$s ലെ തിരഞ്ഞെടുപ്പ് മാറ്റുക</string>
+    <string name="select_apps_hint">തിരഞ്ഞെടുക്കാൻ ആപ്പുകളിൽ ടാപ്പ് ചെയ്യുക</string>
+    <string name="select_all">എല്ലാം തിരഞ്ഞെടുക്കുക</string>
+    <string name="deselect_all">ഒന്നും വേണ്ട</string>
+    <string name="action_hide">ഒളിപ്പിക്കുക</string>
+    <string name="action_unhide">കാണിക്കുക</string>
+    <string name="action_category">വിഭാഗം</string>
+    <string name="action_magic_word">മാന്ത്രിക വാക്ക്</string>
+    <string name="action_gesture">ജെസ്ചർ</string>
+    <string name="new_category_title">പുതിയ വിഭാഗം</string>
+    <string name="category_name_placeholder">വിഭാഗത്തിന്റെ പേര്</string>
+    <string name="or_move_to">അല്ലെങ്കിൽ ഇതിലേക്ക് മാറ്റുക</string>
+    <string name="reset_to_own_categories">സ്വന്തം വിഭാഗങ്ങളിലേക്ക് തിരികെ</string>
+    <string name="move">മാറ്റുക</string>
+    <string name="gesture_single_stroke_hint">വിരൽ ഉയർത്താതെ ഒറ്റ വരയായി വരയ്ക്കുക</string>
+    <string name="gesture_conflict">ഇത് നിലവിലുള്ള ഒരു ജെസ്ചർ പോലെയുണ്ട്. വേറൊന്ന് വരയ്ക്കുക, അല്ലെങ്കിൽ ഈ ആപ്പുകൾ അതിൽ ചേർക്കുക.</string>
+    <string name="add_to_that_gesture">അതിൽ ചേർക്കുക</string>
+    <plurals name="apps_selected_count">
+        <item quantity="one">%d തിരഞ്ഞെടുത്തു</item>
+        <item quantity="other">%d തിരഞ്ഞെടുത്തു</item>
+    </plurals>
+    <plurals name="bulk_apps_hidden">
+        <item quantity="one">%d ആപ്പ് ഒളിപ്പിച്ചു</item>
+        <item quantity="other">%d ആപ്പുകൾ ഒളിപ്പിച്ചു</item>
+    </plurals>
+    <plurals name="bulk_apps_unhidden">
+        <item quantity="one">%d ആപ്പ് വീണ്ടും കാണിക്കുന്നു</item>
+        <item quantity="other">%d ആപ്പുകൾ വീണ്ടും കാണിക്കുന്നു</item>
+    </plurals>
+    <plurals name="bulk_category_reset">
+        <item quantity="one">%d ആപ്പ് സ്വന്തം വിഭാഗത്തിലേക്ക് തിരികെ</item>
+        <item quantity="other">%d ആപ്പുകൾ സ്വന്തം വിഭാഗങ്ങളിലേക്ക് തിരികെ</item>
+    </plurals>
+    <plurals name="bulk_moved_to_category">
+        <item quantity="one">%1$d ആപ്പ് %2$s ലേക്ക് മാറ്റി</item>
+        <item quantity="other">%1$d ആപ്പുകൾ %2$s ലേക്ക് മാറ്റി</item>
+    </plurals>
+    <plurals name="bulk_magic_word_set">
+        <item quantity="one">%1$d ആപ്പ് കാണാൻ “%2$s” ടൈപ്പ് ചെയ്യുക</item>
+        <item quantity="other">%1$d ആപ്പുകൾ കാണാൻ “%2$s” ടൈപ്പ് ചെയ്യുക</item>
+    </plurals>
+    <plurals name="bulk_gesture_saved">
+        <item quantity="one">%d ആപ്പിനുള്ള ജെസ്ചർ സേവ് ചെയ്തു</item>
+        <item quantity="other">%d ആപ്പുകൾക്കുള്ള ജെസ്ചർ സേവ് ചെയ്തു</item>
+    </plurals>
+    <plurals name="bulk_gesture_apps_added">
+        <item quantity="one">ജെസ്ചറിൽ %d ആപ്പ് ചേർത്തു</item>
+        <item quantity="other">ജെസ്ചറിൽ %d ആപ്പുകൾ ചേർത്തു</item>
+    </plurals>
+    <plurals name="new_category_message">
+        <item quantity="one">%d ആപ്പിന് ഒരു പുതിയ പേര് നൽകുക, അല്ലെങ്കിൽ നിലവിലുള്ള ഒരു വിഭാഗത്തിലേക്ക് മാറ്റുക.</item>
+        <item quantity="other">ഈ %d ആപ്പുകളെ ഒരു പുതിയ പേരിൽ ഒന്നിച്ചാക്കുക, അല്ലെങ്കിൽ നിലവിലുള്ള ഒരു വിഭാഗത്തിലേക്ക് മാറ്റുക.</item>
+    </plurals>
+    <plurals name="magic_word_bulk_message">
+        <item quantity="one">തിരയലിൽ ഈ വാക്ക് ടൈപ്പ് ചെയ്താൽ തിരഞ്ഞെടുത്ത %d ആപ്പ് കാണാം.</item>
+        <item quantity="other">തിരയലിൽ ഈ വാക്ക് ടൈപ്പ് ചെയ്താൽ തിരഞ്ഞെടുത്ത %d ആപ്പുകൾ കാണാം.</item>
+    </plurals>
+    <plurals name="magic_word_exists_merge">
+        <item quantity="one">“%1$s” ഇപ്പോൾ തന്നെ %2$d ആപ്പ് കാണിക്കുന്നു. തിരഞ്ഞെടുത്ത ആപ്പുകൾ അതിൽ ചേർക്കും.</item>
+        <item quantity="other">“%1$s” ഇപ്പോൾ തന്നെ %2$d ആപ്പുകൾ കാണിക്കുന്നു. തിരഞ്ഞെടുത്ത ആപ്പുകൾ അതിൽ ചേർക്കും.</item>
+    </plurals>
+    <plurals name="gesture_bulk_message">
+        <item quantity="one">കൈയെഴുത്ത് തിരയലിൽ തിരഞ്ഞെടുത്ത %d ആപ്പ് കാണിക്കാൻ ഒരു രൂപം വരയ്ക്കുക</item>
+        <item quantity="other">കൈയെഴുത്ത് തിരയലിൽ തിരഞ്ഞെടുത്ത %d ആപ്പുകൾ കാണിക്കാൻ ഒരു രൂപം വരയ്ക്കുക</item>
+    </plurals>
 </resources>
