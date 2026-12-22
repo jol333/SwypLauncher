@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,7 +49,6 @@ import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.ui.UsageStatsPermissionPromptDialog
 import com.joyal.swyplauncher.util.UsageStatsHelper
-import java.util.Locale
 
 /**
  * The "All Apps" row between the first row of apps and the full list. Deliberately quiet: a dim
@@ -75,7 +75,7 @@ fun AllAppsHeaderRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = stringResource(R.string.all_apps).uppercase(Locale.getDefault()),
+            text = stringResource(R.string.all_apps).uppercase(LocalLocale.current.platformLocale),
             style = MaterialTheme.typography.labelLarge,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,

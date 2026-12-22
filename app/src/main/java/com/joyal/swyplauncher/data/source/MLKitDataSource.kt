@@ -14,6 +14,7 @@ import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOption
 import com.google.mlkit.vision.digitalink.recognition.Ink
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.InkStroke
+import com.joyal.swyplauncher.util.MlKitInitializer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -57,6 +58,8 @@ class MLKitDataSource @Inject constructor(
                     }
                     return@suspendCancellableCoroutine
                 }
+
+                MlKitInitializer.ensureInitialized(context)
 
                 val modelIdentifier = DigitalInkRecognitionModelIdentifier.fromLanguageTag("en-US")
                 if (modelIdentifier == null) {

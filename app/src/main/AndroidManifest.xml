@@ -83,7 +83,13 @@
             </intent-filter>
         </activity>
 
-        <!-- WorkManager (used only by the widget) starts on first use instead of on every process
+        <!-- ML Kit is initialized on first use, off the main thread (MlKitInitializer) -->
+        <provider
+            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="${applicationId}.mlkitinitprovider"
+            tools:node="remove" />
+
+        <!-- WorkManager (widget updates, handwriting model download) starts on first use instead of on every process
              start; LauncherApplication supplies its configuration. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
