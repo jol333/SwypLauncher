@@ -14,16 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -63,6 +57,7 @@ import com.joyal.swyplauncher.domain.model.InkStroke
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.RecognitionResult
 import com.joyal.swyplauncher.ui.components.LocalAppSelection
+import com.joyal.swyplauncher.ui.components.TooltipAbove
 import com.joyal.swyplauncher.ui.viewmodel.HandwritingViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import kotlinx.coroutines.flow.first
@@ -86,7 +81,8 @@ fun HandwritingModeScreen(
     onDismiss: () -> Unit,
     launcherViewModel: LauncherViewModel,
     handwritingViewModel: HandwritingViewModel = hiltViewModel(),
-    onAddShortcut: ((String) -> Unit)? = null
+    onAddShortcut: ((String) -> Unit)? = null,
+    onAddGesture: ((String) -> Unit)? = null
 ) {
     val handwritingState by handwritingViewModel.uiState.collectAsState()
     val matchedGesture by handwritingViewModel.matchedGesture.collectAsState()
@@ -596,6 +592,7 @@ fun HandwritingModeScreen(
                 launcherMode = LauncherMode.HANDWRITING,
                 currencyMode = LauncherViewModel.CurrencyMode.HANDWRITING,
                 onAddShortcut = onAddShortcut,
+                onAddGesture = onAddGesture,
                 onDismiss = onDismiss,
                 shortcutResults = launcherState.handwritingShortcutResults,
                 // A matched gesture carries assigned shortcuts but no text query, so surface them.
@@ -607,21 +604,6 @@ fun HandwritingModeScreen(
         }
     }
     }
-}
-
-// Material 3's tooltip APIs are still experimental (no stable equivalent as of 1.5), so the
-// opt-in is confined to this wrapper.
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TooltipAbove(text: String, content: @Composable () -> Unit) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-            positioning = TooltipAnchorPosition.Above
-        ),
-        tooltip = { PlainTooltip { Text(text) } },
-        state = rememberTooltipState(),
-        content = content
-    )
 }
 
 /* ---------- Helpers: Smoothing, Glow, Sparkles ---------- */

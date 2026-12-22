@@ -52,7 +52,10 @@ fun AppSelectionHost(
     isBlurEnabled: Boolean,
     // The sheet's content, recorded while selecting: shown blurred through the bar (blur on only)
     backdrop: GlassBackdrop,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // An app to set a gesture for, from its long-press menu: same dialog and Undo as for a selection
+    gestureAppId: String? = null,
+    onGestureAppHandled: () -> Unit = {}
 ) {
     val sortOrder by launcherViewModel.appSortOrder.collectAsState()
     // Hidden apps the grids can show (search with "show hidden apps" on): selecting only those
@@ -111,6 +114,14 @@ fun AppSelectionHost(
     fun open(which: BulkDialog) {
         dialogIds = selection.selectedIds()
         if (dialogIds.isNotEmpty()) dialog = which
+    }
+
+    LaunchedEffect(gestureAppId) {
+        if (gestureAppId != null) {
+            dialogIds = setOf(gestureAppId)
+            dialog = BulkDialog.GESTURE
+            onGestureAppHandled()
+        }
     }
 
     Box(modifier = modifier.padding(12.dp), contentAlignment = Alignment.BottomCenter) {
@@ -175,6 +186,13 @@ fun AppSelectionHost(
 
         BulkDialog.GESTURE -> GestureRecorderDialog(
             appCount = dialogIds.size,
+            appName = remember(dialogIds) {
+                dialogIds.singleOrNull()?.let { id ->
+                    val state = launcherViewModel.uiState.value
+                    (state.apps.asSequence() + state.searchableHiddenApps)
+                        .find { it.getIdentifier() == id }?.label
+                }
+            },
             findConflict = launcherViewModel::findConflictingGesture,
             onSave = { stroke -> finish(launcherViewModel.addGesture(stroke, dialogIds)) },
             onAddToExisting = { gesture ->

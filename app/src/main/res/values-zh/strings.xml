@@ -181,7 +181,10 @@
     <string name="unhide_app">取消隐藏</string>
     <string name="uninstall">卸载</string>
     <string name="set_a_shortcut">设置快捷指令</string>
-    <string name="view_in_app_store">在应用商店查看</string>
+    <string name="app_store">应用商店</string>
+    <plurals name="more_shortcuts">
+        <item quantity="other">还有 %d 个快捷指令</item>
+    </plurals>
     <string name="cannot_uninstall">无法卸载</string>
     <string name="cannot_uninstall_message">此应用无法卸载。是否隐藏？</string>
     <string name="hide">隐藏</string>
@@ -411,6 +414,7 @@
     <plurals name="magic_word_exists_merge">
         <item quantity="other">“%1$s”已显示 %2$d 个应用，所选应用将添加进去。</item>
     </plurals>
+    <string name="gesture_app_message">画一个形状，在手写搜索中显示“%s”</string>
     <plurals name="gesture_bulk_message">
         <item quantity="other">画一个形状，在手写搜索中显示所选的 %d 个应用</item>
     </plurals>

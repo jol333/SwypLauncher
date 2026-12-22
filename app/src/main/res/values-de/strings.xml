@@ -181,7 +181,11 @@
     <string name="unhide_app">Einblenden</string>
     <string name="uninstall">Deinstallieren</string>
     <string name="set_a_shortcut">Zauberwort festlegen</string>
-    <string name="view_in_app_store">Im App Store ansehen</string>
+    <string name="app_store">App-Store</string>
+    <plurals name="more_shortcuts">
+        <item quantity="one">%d weiterer Shortcut</item>
+        <item quantity="other">%d weitere Shortcuts</item>
+    </plurals>
     <string name="cannot_uninstall">Kann nicht deinstalliert werden</string>
     <string name="cannot_uninstall_message">Diese App kann nicht deinstalliert werden. Stattdessen verstecken?</string>
     <string name="hide">Verstecken</string>
@@ -422,6 +426,7 @@
         <item quantity="one">„%1$s“ zeigt schon %2$d App. Die ausgewählten Apps kommen hinzu.</item>
         <item quantity="other">„%1$s“ zeigt schon %2$d Apps. Die ausgewählten Apps kommen hinzu.</item>
     </plurals>
+    <string name="gesture_app_message">Zeichne eine Form, die %s in der Handschriftsuche zeigt</string>
     <plurals name="gesture_bulk_message">
         <item quantity="one">Zeichne eine Form, die die %d ausgewählte App in der Handschriftsuche zeigt</item>
         <item quantity="other">Zeichne eine Form, die die %d ausgewählten Apps in der Handschriftsuche zeigt</item>

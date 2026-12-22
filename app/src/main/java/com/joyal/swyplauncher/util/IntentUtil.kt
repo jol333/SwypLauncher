@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
 import androidx.core.net.toUri
 import com.joyal.swyplauncher.R
@@ -40,6 +41,41 @@ fun webSearchIntent(query: String): Intent =
 /** Intent that opens a Play Store app search for [query]. */
 fun playStoreSearchIntent(query: String): Intent =
     Intent(Intent.ACTION_VIEW, "https://play.google.com/store/search?q=${Uri.encode(query)}&c=apps".toUri())
+
+private const val PLAY_STORE_PACKAGE = "com.android.vending"
+
+private fun storePageIntent(packageName: String): Intent =
+    Intent(Intent.ACTION_VIEW, "market://details?id=$packageName".toUri())
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+/** Whether the Play Store is installed, enabled and opens app pages. Blocks on a binder call. */
+fun Context.isPlayStoreAvailable(): Boolean = runCatching {
+    storePageIntent(packageName).setPackage(PLAY_STORE_PACKAGE).resolveActivity(packageManager) != null
+}.getOrDefault(false)
+
+/**
+ * Opens [packageName]'s page: in the Play Store when [inPlayStore], else in whichever app store
+ * the device has, else on the web.
+ */
+fun Context.openStorePage(packageName: String, inPlayStore: Boolean) {
+    val page = storePageIntent(packageName)
+    if (inPlayStore && runCatching { startActivity(Intent(page).setPackage(PLAY_STORE_PACKAGE)) }.isSuccess) return
+    if (runCatching { startActivity(page) }.isSuccess) return
+    safeStartActivity(
+        Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=$packageName".toUri())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+}
+
+/** The system's "App info" page of [packageName]. */
+fun appDetailsIntent(packageName: String): Intent =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+/** The system's uninstall confirmation for [packageName]. */
+fun uninstallIntent(packageName: String): Intent =
+    Intent(Intent.ACTION_DELETE, Uri.fromParts("package", packageName, null))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 /** Plain-text share intent for [text]. Wrap with [Intent.createChooser] before launching. */
 fun shareTextIntent(text: String): Intent =

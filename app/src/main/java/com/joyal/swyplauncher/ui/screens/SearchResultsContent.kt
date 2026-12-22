@@ -123,6 +123,8 @@ fun AppResultGrid(
     onHideApp: (AppInfo) -> Unit,
     onAddShortcut: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
+    // Handwriting mode only: sets a gesture for the app
+    onAddGesture: ((String) -> Unit)? = null,
     // Identifiers of hidden apps among [items] (shown by search); their menu offers "Unhide"
     hiddenAppIds: Set<String> = emptySet(),
     onUnhideApp: ((AppInfo) -> Unit)? = null,
@@ -296,6 +298,9 @@ fun AppResultGrid(
                                     onSetSelectedIndex(-1)
                                 },
                                 onAddShortcut = onAddShortcut?.let { callback ->
+                                    { callback(id) }
+                                },
+                                onAddGesture = onAddGesture?.let { callback ->
                                     { callback(id) }
                                 },
                                 cornerRadiusPercent = cornerRadius,
@@ -755,6 +760,7 @@ fun SearchModeResults(
     launcherMode: LauncherMode,
     currencyMode: LauncherViewModel.CurrencyMode,
     onAddShortcut: ((String) -> Unit)?,
+    onAddGesture: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     shortcutResults: List<ShortcutSearchItem> = emptyList(),
@@ -833,6 +839,7 @@ fun SearchModeResults(
                     launcherViewModel.hideApp(app.getIdentifier(), launcherMode, hideSearchQuery)
                 },
                 onAddShortcut = onAddShortcut,
+                onAddGesture = onAddGesture,
                 modifier = modifier,
                 hiddenAppIds = hiddenAppIds,
                 onUnhideApp = { app -> launcherViewModel.unhideApp(app.getIdentifier()) },

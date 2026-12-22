@@ -181,7 +181,11 @@
     <string name="unhide_app">दिखाएं (Unhide)</string>
     <string name="uninstall">अनइंस्टॉल</string>
     <string name="set_a_shortcut">मैजिक वर्ड सेट करें</string>
-    <string name="view_in_app_store">App Store में देखें</string>
+    <string name="app_store">App Store</string>
+    <plurals name="more_shortcuts">
+        <item quantity="one">%d और शॉर्टकट</item>
+        <item quantity="other">%d और शॉर्टकट</item>
+    </plurals>
     <string name="cannot_uninstall">अनइंस्टॉल नहीं कर सकते</string>
     <string name="cannot_uninstall_message">यह App अनइंस्टॉल नहीं किया जा सकता। क्या आप इसे छिपाना (Hide) चाहेंगे?</string>
     <string name="hide">छिपाएं</string>
@@ -422,6 +426,7 @@
         <item quantity="one">“%1$s” पहले से %2$d App दिखाता है। सिलेक्टेड Apps उसमें जुड़ जाएंगे।</item>
         <item quantity="other">“%1$s” पहले से %2$d Apps दिखाता है। सिलेक्टेड Apps उसमें जुड़ जाएंगे।</item>
     </plurals>
+    <string name="gesture_app_message">एक आकृति बनाएं जो हैंडराइटिंग सर्च में %s दिखाए</string>
     <plurals name="gesture_bulk_message">
         <item quantity="one">एक आकृति बनाएं जो हैंडराइटिंग सर्च में %d सिलेक्टेड App दिखाए</item>
         <item quantity="other">एक आकृति बनाएं जो हैंडराइटिंग सर्च में %d सिलेक्टेड Apps दिखाए</item>

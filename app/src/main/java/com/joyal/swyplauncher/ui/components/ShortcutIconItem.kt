@@ -77,7 +77,8 @@ fun ShortcutIconItem(
                 contentDescription = shortcut.label,
                 shape = iconShape,
                 size = 56.dp,
-                darkInsetSize = 44.dp
+                darkInsetSize = 44.dp,
+                modifier = Modifier.contextMenuIcon(showContextMenu, cornerRadius)
             )
 
             Spacer(modifier = Modifier.height(4.dp))

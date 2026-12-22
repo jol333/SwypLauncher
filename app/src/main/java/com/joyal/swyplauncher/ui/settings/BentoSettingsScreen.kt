@@ -79,7 +79,7 @@ fun BentoSettingsScreen(
     onSetupAssistant: () -> Unit,
     onOpenLauncher: () -> Unit,
     preferencesRepository: PreferencesRepository,
-    installedApps: List<AppInfo> = emptyList(),
+    previewApps: List<AppInfo> = emptyList(),
     screenEntryTimestamp: Long = 0L,
     shortcutsCount: Int = 0,
     gesturesCount: Int = 0,
@@ -424,7 +424,7 @@ fun BentoSettingsScreen(
                         cornerRadius = it
                         preferencesRepository.setCornerRadius(it)
                     },
-                    previewApps = installedApps.take(6) // Always pass max for live preview while dragging
+                    previewApps = previewApps.take(6) // Always pass max for live preview while dragging
                 )
             }
 

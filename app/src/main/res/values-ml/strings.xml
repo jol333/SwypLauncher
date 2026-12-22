@@ -181,7 +181,11 @@
     <string name="unhide_app">കാണിക്കുക</string>
     <string name="uninstall">കളയുക</string>
     <string name="set_a_shortcut">ഒരു മാന്ത്രിക വാക്ക് സജ്ജമാക്കുക</string>
-    <string name="view_in_app_store">ആപ്പ് സ്റ്റോറിൽ കാണുക</string>
+    <string name="app_store">ആപ്പ് സ്റ്റോർ</string>
+    <plurals name="more_shortcuts">
+        <item quantity="one">%d ഷോർട്ട്കട്ട് കൂടി</item>
+        <item quantity="other">%d ഷോർട്ട്കട്ടുകൾ കൂടി</item>
+    </plurals>
     <string name="cannot_uninstall">കളയാൻ കഴിയില്ല</string>
     <string name="cannot_uninstall_message">ഈ ആപ്പ് കളയാൻ കഴിയില്ല, പകരം ഒളിപ്പിച്ചു വെക്കണോ?</string>
     <string name="hide">ഒളിപ്പിക്കുക</string>
@@ -422,6 +426,7 @@
         <item quantity="one">“%1$s” ഇപ്പോൾ തന്നെ %2$d ആപ്പ് കാണിക്കുന്നു. തിരഞ്ഞെടുത്ത ആപ്പുകൾ അതിൽ ചേർക്കും.</item>
         <item quantity="other">“%1$s” ഇപ്പോൾ തന്നെ %2$d ആപ്പുകൾ കാണിക്കുന്നു. തിരഞ്ഞെടുത്ത ആപ്പുകൾ അതിൽ ചേർക്കും.</item>
     </plurals>
+    <string name="gesture_app_message">കൈയെഴുത്ത് തിരയലിൽ %s കാണിക്കാൻ ഒരു രൂപം വരയ്ക്കുക</string>
     <plurals name="gesture_bulk_message">
         <item quantity="one">കൈയെഴുത്ത് തിരയലിൽ തിരഞ്ഞെടുത്ത %d ആപ്പ് കാണിക്കാൻ ഒരു രൂപം വരയ്ക്കുക</item>
         <item quantity="other">കൈയെഴുത്ത് തിരയലിൽ തിരഞ്ഞെടുത്ത %d ആപ്പുകൾ കാണിക്കാൻ ഒരു രൂപം വരയ്ക്കുക</item>

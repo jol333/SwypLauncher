@@ -35,7 +35,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -57,6 +56,7 @@ import com.joyal.swyplauncher.ui.theme.BentoColors
 import com.joyal.swyplauncher.ui.theme.SwypLauncherTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
@@ -64,7 +64,6 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 import javax.inject.Inject
 import androidx.compose.ui.res.stringResource
 import com.joyal.swyplauncher.ui.settings.IconPackShowcaseLoader
-import kotlinx.coroutines.flow.first
 
 @AndroidEntryPoint
 class SettingsActivity : AppCompatActivity() {
@@ -82,7 +81,7 @@ class SettingsActivity : AppCompatActivity() {
     lateinit var iconPackRepository: IconPackRepository
 
     private val isAssistantConfigured = mutableStateOf(false)
-    private val installedApps = mutableStateOf<List<AppInfo>>(emptyList())
+    private val previewApps = mutableStateOf<List<AppInfo>>(emptyList())
 
     // Timestamp to track when user enters settings screen - forces bottom sheet state reset
     private val screenEntryTimestamp = mutableLongStateOf(System.currentTimeMillis())
@@ -113,13 +112,6 @@ class SettingsActivity : AppCompatActivity() {
             )
         }
 
-        // Load installed apps for preview off the main thread (PackageManager scan),
-        // then publish to Compose state.
-        lifecycleScope.launch {
-            val apps = withContext(Dispatchers.IO) { getInstalledAppsUseCase() }
-            installedApps.value = apps
-        }
-
         // Update timestamp to trigger bottom sheet state reset on fresh activity creation
         screenEntryTimestamp.longValue = System.currentTimeMillis()
 
@@ -137,7 +129,7 @@ class SettingsActivity : AppCompatActivity() {
                         )
                     },
                     preferencesRepository = preferencesRepository,
-                    installedApps = installedApps.value,
+                    previewApps = previewApps.value,
                     screenEntryTimestamp = screenEntryTimestamp.longValue,
                     shortcutsCount = shortcutsCount.intValue,
                     gesturesCount = gesturesCount.intValue,
@@ -170,6 +162,13 @@ class SettingsActivity : AppCompatActivity() {
             shortcutsCount.intValue = shortcuts
             gesturesCount.intValue = gestures
         }
+        // The apps shown in previews, without the hidden ones. Reloaded on every resume (the list
+        // itself is cached) because apps can be hidden while this screen is in the background.
+        val visibleApps = lifecycleScope.async(Dispatchers.IO) {
+            val hidden = preferencesRepository.getHiddenApps()
+            getInstalledAppsUseCase().filter { it.getIdentifier() !in hidden }
+        }
+        lifecycleScope.launch { previewApps.value = visibleApps.await() }
         // Icon packs can be installed, removed or applied while this screen is in the background
         lifecycleScope.launch {
             val packs = try {
@@ -183,9 +182,9 @@ class SettingsActivity : AppCompatActivity() {
             pickedIconCount.intValue = picked
             // The tile's backdrop: rendered in the background once the app list is in
             if (packs.isNotEmpty()) {
-                val apps = snapshotFlow { installedApps.value }.first { it.isNotEmpty() }
                 iconPackShowcase.value = IconPackShowcaseLoader.load(
-                    this@SettingsActivity, iconPackRepository, packs, selectedIconPack.value, apps
+                    this@SettingsActivity, iconPackRepository, packs, selectedIconPack.value,
+                    visibleApps.await()
                 )
             }
         }

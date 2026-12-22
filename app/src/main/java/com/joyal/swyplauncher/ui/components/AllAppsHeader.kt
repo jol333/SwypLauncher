@@ -3,13 +3,16 @@ package com.joyal.swyplauncher.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
@@ -151,7 +154,8 @@ private fun SortAction(
             icon = Icons.AutoMirrored.Outlined.Sort,
             contentDescription = stringResource(R.string.app_sort_order),
             active = showMenu,
-            onClick = { showMenu = true }
+            onClick = { showMenu = true },
+            modifier = Modifier.contextMenuIcon(showMenu, 20.dp)
         )
         if (showMenu) {
             SortMenu(
@@ -189,34 +193,41 @@ private fun SortMenu(
     onDismiss: () -> Unit
 ) {
     val genie = rememberGenieMenuAnimation(onDismiss)
-    GenieContextMenuPopup(genie) {
+    GenieMenuPopup(genie, menuWidth = 236.dp) {
         Text(
             text = stringResource(R.string.sort_apps_by_title),
             style = MaterialTheme.typography.labelMedium,
             color = Color.White.copy(alpha = 0.5f),
-            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
+            modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp)
         )
-        AppSortOrder.entries.forEach { order ->
-            val (icon, label) = when (order) {
-                AppSortOrder.NAME -> Icons.Outlined.SortByAlpha to R.string.sort_name
-                AppSortOrder.USAGE -> Icons.AutoMirrored.Outlined.TrendingUp to R.string.sort_usage
-                AppSortOrder.CATEGORY -> Icons.Outlined.Category to R.string.sort_category
-                AppSortOrder.INSTALL_DATE -> Icons.Outlined.Schedule to R.string.sort_install_date
-            }
-            SortMenuOption(
-                icon = icon,
-                text = stringResource(label),
-                selected = order == current,
-                onClick = {
-                    onSelect(order)
-                    genie.dismiss()
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
+        ) {
+            AppSortOrder.entries.forEach { order ->
+                val (icon, label) = when (order) {
+                    AppSortOrder.NAME -> Icons.Outlined.SortByAlpha to R.string.sort_name
+                    AppSortOrder.USAGE -> Icons.AutoMirrored.Outlined.TrendingUp to R.string.sort_usage
+                    AppSortOrder.CATEGORY -> Icons.Outlined.Category to R.string.sort_category
+                    AppSortOrder.INSTALL_DATE -> Icons.Outlined.Schedule to R.string.sort_install_date
                 }
-            )
+                SortMenuOption(
+                    icon = icon,
+                    text = stringResource(label),
+                    selected = order == current,
+                    onClick = {
+                        onSelect(order)
+                        genie.dismiss()
+                    }
+                )
+            }
         }
     }
 }
 
-/** A [MenuOption] with a trailing check on the current choice. */
+/** One sort order in the menu, with a trailing check on the current choice. */
 @Composable
 private fun SortMenuOption(
     icon: ImageVector,
@@ -227,7 +238,7 @@ private fun SortMenuOption(
     val accent = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier
-            .width(220.dp)
+            .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),

@@ -180,7 +180,11 @@
     <string name="unhide_app">Unhide</string>
     <string name="uninstall">Uninstall</string>
     <string name="set_a_shortcut">Set a magic word</string>
-    <string name="view_in_app_store">View in app store</string>
+    <string name="app_store">App store</string>
+    <plurals name="more_shortcuts">
+        <item quantity="one">%d more shortcut</item>
+        <item quantity="other">%d more shortcuts</item>
+    </plurals>
     <string name="cannot_uninstall">Cannot Uninstall</string>
     <string name="cannot_uninstall_message">This app cannot be uninstalled. Would you like to hide it instead?</string>
     <string name="hide">Hide</string>
@@ -421,6 +425,7 @@
         <item quantity="one">“%1$s” already shows %2$d app. The selected apps will be added to it.</item>
         <item quantity="other">“%1$s” already shows %2$d apps. The selected apps will be added to them.</item>
     </plurals>
+    <string name="gesture_app_message">Draw a shape to show %s in handwriting search</string>
     <plurals name="gesture_bulk_message">
         <item quantity="one">Draw a shape to show the %d selected app in handwriting search</item>
         <item quantity="other">Draw a shape to show the %d selected apps in handwriting search</item>

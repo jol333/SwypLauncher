@@ -47,7 +47,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
-import com.joyal.swyplauncher.ui.components.AppContextMenu
 import com.joyal.swyplauncher.ui.components.AppIconItem
 import com.joyal.swyplauncher.ui.components.AppSelectionState
 import com.joyal.swyplauncher.ui.components.dragToSelect
@@ -56,7 +55,6 @@ import com.joyal.swyplauncher.ui.components.BulkActionUndoPill
 import com.joyal.swyplauncher.ui.components.SelectionBarAction
 import com.joyal.swyplauncher.ui.components.SelectionBarScaffold
 import com.joyal.swyplauncher.ui.model.AppListItem
-import com.joyal.swyplauncher.ui.components.LocalAppIconPicker
 import com.joyal.swyplauncher.ui.components.ShortcutIconItem
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.R
@@ -238,42 +236,33 @@ fun HiddenAppsScreen(
                                         if (isSelected) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
                                     )
                                 }
-                                Box {
-                                    AppIconItem(
-                                        app = app,
-                                        onClick = if (selectionActive) toggle else ({
-                                            launcherViewModel.launchApp(
-                                                app.packageName,
-                                                app.activityName
-                                            )
-                                            onDismiss()
-                                        }),
-                                        // Starts drag to select (and toggles the app)
-                                        onLongClick = if (dragSelect != null) {
-                                            { dragSelect.begin(appIndex + if (hasHiddenShortcuts) 1 else 0) }
-                                        } else ({
-                                            selectedAppIdentifier = id
-                                        }),
-                                        cornerRadiusPercent = cornerRadius,
-                                        selectionMode = selectionActive,
-                                        selected = isSelected
-                                    )
-
-                                    if (!selectionActive && selectedAppIdentifier == id) {
-                                        val iconPicker = LocalAppIconPicker.current?.takeIf { it.isAvailable }
-                                        AppContextMenu(
-                                            app = app,
-                                            onDismiss = { selectedAppIdentifier = null },
-                                            onChangeIcon = iconPicker?.let { picker -> { picker.open(app) } },
-                                            onUnhide = {
-                                                launcherViewModel.unhideApp(app.getIdentifier())
-                                                launcherViewModel.getHiddenApps()
-                                                selectedAppIdentifier = null
-                                            },
-                                            showHideOption = false
+                                AppIconItem(
+                                    app = app,
+                                    onClick = if (selectionActive) toggle else ({
+                                        launcherViewModel.launchApp(
+                                            app.packageName,
+                                            app.activityName
                                         )
-                                    }
-                                }
+                                        onDismiss()
+                                    }),
+                                    // Starts drag to select (and toggles the app)
+                                    onLongClick = if (dragSelect != null) {
+                                        { dragSelect.begin(appIndex + if (hasHiddenShortcuts) 1 else 0) }
+                                    } else ({
+                                        selectedAppIdentifier = id
+                                    }),
+                                    showContextMenu = selectedAppIdentifier == id,
+                                    onDismissMenu = { selectedAppIdentifier = null },
+                                    showHideOption = false,
+                                    onUnhide = {
+                                        launcherViewModel.unhideApp(id)
+                                        launcherViewModel.getHiddenApps()
+                                        selectedAppIdentifier = null
+                                    },
+                                    cornerRadiusPercent = cornerRadius,
+                                    selectionMode = selectionActive,
+                                    selected = isSelected
+                                )
                             }
                         }
 

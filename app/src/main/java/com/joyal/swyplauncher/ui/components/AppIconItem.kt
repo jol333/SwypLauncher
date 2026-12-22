@@ -64,6 +64,7 @@ fun AppIconItem(
     showHideOption: Boolean = true,
     onUnhide: () -> Unit = {},
     onAddShortcut: (() -> Unit)? = null,
+    onAddGesture: (() -> Unit)? = null,
     cornerRadiusPercent: Float = 0.85f,
     // Multi-select: the caller routes taps to selection; this only draws the selected state
     selectionMode: Boolean = false,
@@ -204,6 +205,7 @@ fun AppIconItem(
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .size(56.dp)
+                            .contextMenuIcon(showContextMenu && !selectionMode, cornerRadius)
                             .graphicsLayer {
                                 // A selected icon eases back a little to make room for its check
                                 val selectionScale = 1f - 0.14f * (selectionProgress?.value ?: 0f)
@@ -245,6 +247,7 @@ fun AppIconItem(
                 onUnhide = onUnhide,
                 showHideOption = showHideOption,
                 onAddShortcut = onAddShortcut,
+                onAddGesture = onAddGesture,
                 onChangeIcon = iconPicker?.let { picker -> { picker.open(app) } },
                 cornerRadiusPercent = cornerRadiusPercent
             )

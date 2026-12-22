@@ -259,6 +259,8 @@ private sealed interface GestureCheck {
 @Composable
 fun GestureRecorderDialog(
     appCount: Int,
+    // Set when it is for a single app, which is then named instead of counted
+    appName: String?,
     findConflict: (InkStroke) -> CustomGesture?,
     onSave: (InkStroke) -> Unit,
     onAddToExisting: (CustomGesture) -> Unit,
@@ -326,7 +328,8 @@ fun GestureRecorderDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = pluralStringResource(R.plurals.gesture_bulk_message, appCount, appCount),
+                    text = if (appName != null) stringResource(R.string.gesture_app_message, appName)
+                    else pluralStringResource(R.plurals.gesture_bulk_message, appCount, appCount),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

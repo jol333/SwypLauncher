@@ -184,7 +184,12 @@
     <string name="unhide_app">Mostrar</string>
     <string name="uninstall">Desinstalar</string>
     <string name="set_a_shortcut">Definir palavra mágica</string>
-    <string name="view_in_app_store">Ver na loja</string>
+    <string name="app_store">Loja</string>
+    <plurals name="more_shortcuts">
+        <item quantity="one">Mais %d atalho</item>
+        <item quantity="other">Mais %d atalhos</item>
+        <item quantity="many">Mais %d atalhos</item>
+    </plurals>
     <string name="cannot_uninstall">Não pode desinstalar</string>
     <string name="cannot_uninstall_message">Este app não pode ser desinstalado. Quer ocultar ele?</string>
     <string name="hide">Ocultar</string>
@@ -436,6 +441,7 @@
         <item quantity="other">“%1$s” já mostra %2$d apps. Os apps selecionados serão adicionados.</item>
         <item quantity="many">“%1$s” já mostra %2$d apps. Os apps selecionados serão adicionados.</item>
     </plurals>
+    <string name="gesture_app_message">Desenhe uma forma para mostrar %s na busca por escrita</string>
     <plurals name="gesture_bulk_message">
         <item quantity="one">Desenhe uma forma para mostrar o %d app selecionado na busca por escrita</item>
         <item quantity="other">Desenhe uma forma para mostrar os %d apps selecionados na busca por escrita</item>

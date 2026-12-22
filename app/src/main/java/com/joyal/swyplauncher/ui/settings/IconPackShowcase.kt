@@ -162,7 +162,8 @@ private fun DrawScope.drawShowcaseGrid(icons: List<ImageBitmap>) {
  * user's own apps, interleaved so that neighbours come from different packs. Icons that would
  * vanish on the dark tile are only used when there aren't enough others.
  *
- * Kept for the life of the process, so the settings screen only pays for it once.
+ * Kept for the life of the process, so the settings screen only pays for it again when the packs
+ * or the apps change (hiding an app takes it out of [load]'s apps).
  */
 object IconPackShowcaseLoader {
 
@@ -173,7 +174,7 @@ object IconPackShowcaseLoader {
     // Out of the way of the settings screen's own first frames
     private const val FIRST_LOAD_DELAY_MS = 400L
 
-    private class Showcase(val packs: Set<String>, val bitmaps: List<ImageBitmap>)
+    private class Showcase(val packs: Set<String>, val apps: Set<String>, val bitmaps: List<ImageBitmap>)
 
     @Volatile
     private var cached: Showcase? = null
@@ -190,11 +191,12 @@ object IconPackShowcaseLoader {
             .take(MAX_PACKS)
             .map { it.packageName }
         if (shown.isEmpty()) return emptyList()
-        cached?.takeIf { it.packs == shown.toSet() }?.let { return it.bitmaps }
+        val appIds = apps.mapTo(HashSet()) { it.getIdentifier() }
+        cached?.takeIf { it.packs == shown.toSet() && it.apps == appIds }?.let { return it.bitmaps }
 
         delay(FIRST_LOAD_DELAY_MS)
         val bitmaps = withContext(Dispatchers.IO) { pick(context, repository, shown, apps) }
-        cached = Showcase(shown.toSet(), bitmaps)
+        cached = Showcase(shown.toSet(), appIds, bitmaps)
         return bitmaps
     }
 

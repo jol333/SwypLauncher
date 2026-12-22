@@ -65,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -121,7 +122,10 @@ import com.joyal.swyplauncher.ui.screens.VoiceModeScreen
 import com.joyal.swyplauncher.domain.usecase.GetInstalledAppsUseCase
 import com.joyal.swyplauncher.ui.components.AppIconPicker
 import com.joyal.swyplauncher.ui.components.AppSelectionState
+import com.joyal.swyplauncher.ui.components.ContextMenuStage
 import com.joyal.swyplauncher.ui.components.LocalAppSelection
+import com.joyal.swyplauncher.ui.components.LocalContextMenuStage
+import com.joyal.swyplauncher.ui.components.contextMenuStage
 import com.joyal.swyplauncher.ui.components.glassBackdropSource
 import com.joyal.swyplauncher.ui.components.rememberGlassBackdrop
 import com.joyal.swyplauncher.ui.components.LocalAppIconPicker
@@ -200,9 +204,12 @@ class AssistActivity : AppCompatActivity() {
                 val iconPicker = rememberAppIconPicker(iconPackRepository)
                 // Multi-select ("All Apps" → select), shared by every mode's grid and the action bar
                 val appSelection = remember { AppSelectionState() }
+                // The scrim and glass of the long-press menus, drawn by the screen under them
+                val menuStage = remember { ContextMenuStage() }
                 CompositionLocalProvider(
                     LocalAppIconPicker provides iconPicker,
-                    LocalAppSelection provides appSelection
+                    LocalAppSelection provides appSelection,
+                    LocalContextMenuStage provides menuStage
                 ) {
                     AssistantScreen(
                         onDismiss = ::finish,
@@ -213,6 +220,7 @@ class AssistActivity : AppCompatActivity() {
                         iconPackRepository = iconPackRepository,
                         iconPicker = iconPicker,
                         appSelection = appSelection,
+                        menuStage = menuStage,
                         initialMode = initialMode
                     )
                 }
@@ -268,6 +276,7 @@ fun AssistantScreen(
     iconPackRepository: com.joyal.swyplauncher.domain.repository.IconPackRepository,
     iconPicker: AppIconPicker,
     appSelection: AppSelectionState,
+    menuStage: ContextMenuStage,
     initialMode: LauncherMode? = null,
     launcherViewModel: LauncherViewModel = hiltViewModel(),
     modeViewModel: ModeViewModel = hiltViewModel()
@@ -288,6 +297,8 @@ fun AssistantScreen(
 
     var showShortcutEditor by remember { mutableStateOf(false) }
     var shortcutAppId by remember { mutableStateOf<String?>(null) }
+    // Set by an app's "Gesture" long-press action (handwriting mode)
+    var gestureAppId by remember { mutableStateOf<String?>(null) }
 
     // Set initial mode if provided (from app shortcut)
     LaunchedEffect(initialMode) {
@@ -297,6 +308,7 @@ fun AssistantScreen(
     }
 
     val blurEnabled = rememberEffectiveBlurEnabled(preferencesRepository)
+    SideEffect { menuStage.isGlass = blurEnabled }
 
     val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
     var showUsageStatsPrompt by remember { mutableStateOf(false) }
@@ -557,7 +569,7 @@ fun AssistantScreen(
             }
         }
 
-        Box(modifier = Modifier.fillMaxSize().then(iconPickerBlurModifier)) {
+        Box(modifier = Modifier.fillMaxSize().then(iconPickerBlurModifier).contextMenuStage(menuStage)) {
             val backdropRange = (maxSheetFraction - effectiveMinSheetFraction).coerceAtLeast(0.0001f)
 
             Box(
@@ -784,7 +796,8 @@ fun AssistantScreen(
                                                 onAddShortcut = { appId ->
                                                     shortcutAppId = appId
                                                     showShortcutEditor = true
-                                                }
+                                                },
+                                                onAddGesture = { gestureAppId = it }
                                             )
 
                                             LauncherMode.INDEX -> IndexModeScreen(
@@ -856,7 +869,8 @@ fun AssistantScreen(
                                                 onAddShortcut = { appId ->
                                                     shortcutAppId = appId
                                                     showShortcutEditor = true
-                                                }
+                                                },
+                                                onAddGesture = { gestureAppId = it }
                                             )
 
                                             LauncherMode.INDEX -> IndexModeScreen(
@@ -925,6 +939,8 @@ fun AssistantScreen(
                                 selectedMode = selectedMode,
                                 isBlurEnabled = blurEnabled,
                                 backdrop = selectionBackdrop,
+                                gestureAppId = gestureAppId,
+                                onGestureAppHandled = { gestureAppId = null },
                                 modifier = Modifier.align(Alignment.BottomCenter)
                             )
 
