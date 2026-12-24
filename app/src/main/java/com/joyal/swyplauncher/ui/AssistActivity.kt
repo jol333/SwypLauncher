@@ -411,7 +411,9 @@ fun AssistantScreen(
 
         LaunchedEffect(effectiveMinSheetFraction) {
             val previousMin = previousEffectiveMin.floatValue
-            val sheetWasAtPreviousMin = sheetFractionAnim.value <= previousMin + 0.001f
+            // The target, not the value: while the keyboard closes the minimum drops a little on
+            // every frame, each time cutting short the animation to the one before
+            val sheetWasAtPreviousMin = sheetFractionAnim.targetValue <= previousMin + 0.001f
             previousEffectiveMin.floatValue = effectiveMinSheetFraction
 
             when {
@@ -432,19 +434,17 @@ fun AssistantScreen(
 
         val deferConfigured = remember { !preferencesRepository.isLoadAllAppsOnOpenEnabled() }
         if (deferConfigured) {
-            LaunchedEffect(effectiveMinSheetFraction) {
-                snapshotFlow { sheetFractionAnim.value }.collect { fraction ->
-                    if (fraction > effectiveMinSheetFraction + 0.06f) {
-                        launcherViewModel.revealAllApps()
-                    }
-                }
-            }
             LaunchedEffect(allAppsRevealed) {
                 if (allAppsRevealed && sheetFractionAnim.value < maxSheetFraction) {
                     sheetFractionAnim.animateTo(maxSheetFraction, motionScheme.defaultSpatialSpec())
                 }
             }
         }
+
+        // How far the current drag has pulled the sheet up. A deferred app list is revealed by this
+        // and not by the sheet's height, which is also above its minimum while the sheet slides
+        // down after the keyboard is dismissed.
+        val draggedUpFraction = remember { floatArrayOf(0f) }
 
         val nestedScrollConnection = remember(expansionRangePx, effectiveMinSheetFraction) {
             object : NestedScrollConnection {
@@ -465,6 +465,10 @@ fun AssistantScreen(
                         val consumed = (newFraction - sheetFractionAnim.value) * expansionRangePx
 
                         if (consumed > 0f) {
+                            draggedUpFraction[0] += newFraction - sheetFractionAnim.value
+                            if (deferConfigured && draggedUpFraction[0] > REVEAL_DRAG_FRACTION) {
+                                launcherViewModel.revealAllApps()
+                            }
                             scope.launch { sheetFractionAnim.snapTo(newFraction) }
                             return Offset(0f, -consumed)
                         }
@@ -487,6 +491,7 @@ fun AssistantScreen(
                         val consumed = (sheetFractionAnim.value - newFraction) * expansionRangePx
 
                         if (consumed > 0f) {
+                            draggedUpFraction[0] -= sheetFractionAnim.value - newFraction
                             scope.launch { sheetFractionAnim.snapTo(newFraction) }
                             return Offset(0f, consumed)
                         }
@@ -500,7 +505,10 @@ fun AssistantScreen(
                 }
 
                 override suspend fun onPreFling(available: Velocity): Velocity {
+                    // The drag is over, whatever comes next is a new one
+                    draggedUpFraction[0] = 0f
                     if (available.y < 0f && dragOffsetY.value <= 0.01f && sheetFractionAnim.value < maxSheetFraction) {
+                        if (deferConfigured) launcherViewModel.revealAllApps()
                         sheetFractionAnim.animateTo(
                             maxSheetFraction,
                             motionScheme.fastSpatialSpec()
@@ -522,6 +530,7 @@ fun AssistantScreen(
                         val target =
                             if (sheetFractionAnim.value >= (effectiveMinSheetFraction + maxSheetFraction) / 2f)
                                 maxSheetFraction else effectiveMinSheetFraction
+                        if (deferConfigured && target == maxSheetFraction) launcherViewModel.revealAllApps()
                         sheetFractionAnim.animateTo(target, motionScheme.defaultSpatialSpec())
                     }
 
@@ -1014,6 +1023,9 @@ fun UsageStatsPermissionPromptDialog(
         }
     )
 }
+
+// How far up the sheet must be dragged (as a part of the screen's height) to reveal a deferred app list
+private const val REVEAL_DRAG_FRACTION = 0.06f
 
 // How many window updates the icon picker's background blur takes to come in (or go)
 private const val PICKER_BLUR_STEPS = 5

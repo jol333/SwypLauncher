@@ -2,6 +2,9 @@ package com.joyal.swyplauncher.ui.screens
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -41,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -49,7 +53,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.util.lerp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.InkPoint
@@ -58,6 +65,7 @@ import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.RecognitionResult
 import com.joyal.swyplauncher.ui.components.LocalAppSelection
 import com.joyal.swyplauncher.ui.components.TooltipAbove
+import com.joyal.swyplauncher.ui.components.animateInputAreaExpansion
 import com.joyal.swyplauncher.ui.viewmodel.HandwritingViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import kotlinx.coroutines.flow.first
@@ -277,6 +285,29 @@ fun HandwritingModeScreen(
         configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val canvasHeight = if (isLandscape) 160.dp else 260.dp
 
+    // With the app list deferred and nothing recognized yet, there is nothing to show below the
+    // canvas, so the whole space is for writing. It shrinks to its usual height for the results.
+    val listDeferred = !loadAllAppsOnOpen && !allAppsRevealed
+    val canvasOnly = listDeferred &&
+            handwritingState.recognizedText.isEmpty() && !launcherState.handwritingGestureMatched
+    val expansion = animateInputAreaExpansion(canvasOnly)
+
+    // Ink written on the expanded canvas shrinks along with it, so it doesn't end up under the
+    // results. Strokes are stored in the expanded canvas's coordinates ("ink space"), which are
+    // the same as the screen's unless ink has been shrunk.
+    var shrunkInkScale by remember { mutableFloatStateOf(1f) }
+    val expandedCanvasHeight = remember { intArrayOf(0) }
+    val inkScale = { lerp(shrunkInkScale, 1f, expansion.value) }
+    LaunchedEffect(canvasOnly) {
+        if (!canvasOnly && handwritingState.strokes.isNotEmpty() && expandedCanvasHeight[0] > 0) {
+            shrunkInkScale = (with(density) { canvasHeight.toPx() } / expandedCanvasHeight[0])
+                .coerceAtMost(1f)
+        }
+    }
+    LaunchedEffect(handwritingState.strokes.isEmpty()) {
+        if (handwritingState.strokes.isEmpty()) shrunkInkScale = 1f
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
     // Magical ink layer
     Canvas(
@@ -314,14 +345,16 @@ fun HandwritingModeScreen(
             )
         }
 
-        // Draw completed strokes
-        completedStrokePaths.forEach { path ->
-            drawStroke(path, 0.18f)
-        }
+        scale(inkScale(), pivot = Offset(size.width / 2f, 0f)) {
+            // Draw completed strokes
+            completedStrokePaths.forEach { path ->
+                drawStroke(path, 0.18f)
+            }
 
-        // Draw current path being drawn
-        if (currentPath.size > 1) {
-            drawStroke(createSmoothPath(currentPath), 0.22f)
+            // Draw current path being drawn
+            if (currentPath.size > 1) {
+                drawStroke(createSmoothPath(currentPath), 0.22f)
+            }
         }
 
         // Sparkle particles — twinkle and fade
@@ -348,18 +381,25 @@ fun HandwritingModeScreen(
     ) {
         // Drawing input area: the canvas plus the "Recognized / Undo / Clear" row below it, so a
         // stroke can also start in the row's reserved space while that row is hidden.
-        Column(
+        val showActions = handwritingState.strokes.isNotEmpty()
+        Layout(
             modifier = Modifier
                 .fillMaxWidth()
                 .pointerInput(handwritingState.isInitialized) {
                     if (handwritingState.isInitialized) {
+                        // The inverse of the scale the ink is drawn with
+                        fun toInkSpace(position: Offset): Offset {
+                            val scale = inkScale()
+                            val centerX = size.width / 2f
+                            return Offset(centerX + (position.x - centerX) / scale, position.y / scale)
+                        }
                         detectDragGestures(
                             onDragStart = { offset ->
                                 // Cancel pending recognition so its result doesn't
                                 // recompose the grid while this stroke is drawn
                                 handwritingViewModel.onStrokeDrawingStarted()
                                 currentPath.clear()
-                                currentPath.add(offset)
+                                currentPath.add(toInkSpace(offset))
                                 // Burst of particles on start
                                 emitSparkles(
                                     particles = particles,
@@ -370,7 +410,7 @@ fun HandwritingModeScreen(
                                 )
                             },
                             onDrag = { change, _ ->
-                                currentPath.add(change.position)
+                                currentPath.add(toInkSpace(change.position))
                                 // Emit sparkles along the stroke
                                 emitSparkles(
                                     particles = particles,
@@ -395,36 +435,12 @@ fun HandwritingModeScreen(
                             }
                         )
                     }
-                }
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(canvasHeight)
-            ) {
-                // Initialization and error states - only show if not initialized yet
-                when (val result = handwritingState.recognitionResult) {
-                    is RecognitionResult.Initializing -> {
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                modifier = Modifier.padding(16.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.downloading_model),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-
-                    is RecognitionResult.Error -> {
-                        if (result.isInitializationError) {
+                },
+            content = {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    // Initialization and error states - only show if not initialized yet
+                    when (val result = handwritingState.recognitionResult) {
+                        is RecognitionResult.Initializing -> {
                             Column(
                                 modifier = Modifier
                                     .align(Alignment.Center)
@@ -432,139 +448,175 @@ fun HandwritingModeScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
+                                androidx.compose.material3.CircularProgressIndicator(
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.downloading_model),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        is RecognitionResult.Error -> {
+                            if (result.isInitializationError) {
+                                Column(
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .padding(32.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    Text(
+                                        text = result.message,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                    androidx.compose.material3.Button(
+                                        onClick = { handwritingViewModel.retryInitialization() }
+                                    ) {
+                                        Text(stringResource(R.string.retry))
+                                    }
+                                }
+                            } else {
                                 Text(
                                     text = result.message,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.error
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(16.dp)
                                 )
-                                androidx.compose.material3.Button(
-                                    onClick = { handwritingViewModel.retryInitialization() }
-                                ) {
-                                    Text(stringResource(R.string.retry))
-                                }
                             }
-                        } else {
-                            Text(
-                                text = result.message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(16.dp)
-                            )
+                        }
+
+                        else -> {
+                            // "Scribble here" hint - show only when initialized, no strokes, and not currently drawing
+                            if (handwritingState.isInitialized && handwritingState.strokes.isEmpty() && !isDrawing) {
+                                Icon(
+                                    imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(
+                                        R.drawable.ic_scribble_here
+                                    ),
+                                    contentDescription = stringResource(R.string.scribble_here),
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        // On the expanded canvas: halfway between the mode buttons
+                                        // (12dp above the canvas) and "Show all apps" (at its end)
+                                        .offset {
+                                            IntOffset(0, lerp(12.dp, (-6).dp, expansion.value).roundToPx())
+                                        }
+                                        .size(width = 158.dp, height = 21.dp)
+                                        .alpha(0.2f),
+                                    tint = Color.White
+                                )
+                            }
                         }
                     }
+                }
 
-                    else -> {
-                        // "Scribble here" hint - show only when initialized, no strokes, and not currently drawing
-                        if (handwritingState.isInitialized && handwritingState.strokes.isEmpty() && !isDrawing) {
-                            Icon(
-                                imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(
-                                    R.drawable.ic_scribble_here
-                                ),
-                                contentDescription = stringResource(R.string.scribble_here),
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(top = 24.dp)
-                                    .size(width = 158.dp, height = 21.dp)
-                                    .alpha(0.2f),
-                                tint = Color.White
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // From the results rather than matchedGesture: a gesture with nothing
+                    // visible to show falls back to (and is labelled as) its recognized text
+                    Text(
+                        text = if (launcherState.handwritingGestureMatched) {
+                            stringResource(R.string.gesture_matched_label)
+                        } else {
+                            "${stringResource(R.string.recognized)} ${handwritingState.recognizedText}"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        modifier = Modifier.padding(start = 12.dp)
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Undo button with tooltip
+                        TooltipAbove(text = stringResource(R.string.undo)) {
+                            androidx.compose.material3.IconButton(
+                                onClick = {
+                                    if (handwritingState.strokes.size == 1) {
+                                        // Last stroke - clear everything
+                                        handwritingViewModel.clearStrokes()
+                                        launcherViewModel.resetFilterHandwriting()
+                                        currentPath.clear()
+                                        particles.clear()
+                                    } else {
+                                        // Remove last stroke
+                                        handwritingViewModel.removeLastStroke()
+                                    }
+                                },
+                                enabled = handwritingState.strokes.isNotEmpty()
+                            ) {
+                                Icon(
+                                    imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(
+                                        R.drawable.ic_undo
+                                    ),
+                                    contentDescription = stringResource(R.string.undo),
+                                    tint = if (handwritingState.strokes.isNotEmpty())
+                                        MaterialTheme.colorScheme.primary
+                                    else
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                )
+                            }
+                        }
+
+                        // Clear button
+                        TextButton(
+                            onClick = {
+                                handwritingViewModel.clearStrokes()
+                                launcherViewModel.resetFilterHandwriting()
+                                // Also clear visual effects
+                                currentPath.clear()
+                                particles.clear()
+                            },
+                            enabled = handwritingState.strokes.isNotEmpty()
+                        ) {
+                            Text(
+                                text = stringResource(R.string.clear_action),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
                 }
             }
-
-            val showActions = handwritingState.strokes.isNotEmpty()
-            Layout(
-                content = {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // From the results rather than matchedGesture: a gesture with nothing
-                        // visible to show falls back to (and is labelled as) its recognized text
-                        Text(
-                            text = if (launcherState.handwritingGestureMatched) {
-                                stringResource(R.string.gesture_matched_label)
-                            } else {
-                                "${stringResource(R.string.recognized)} ${handwritingState.recognizedText}"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White,
-                            modifier = Modifier.padding(start = 12.dp)
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // Undo button with tooltip
-                            TooltipAbove(text = stringResource(R.string.undo)) {
-                                androidx.compose.material3.IconButton(
-                                    onClick = {
-                                        if (handwritingState.strokes.size == 1) {
-                                            // Last stroke - clear everything
-                                            handwritingViewModel.clearStrokes()
-                                            launcherViewModel.resetFilterHandwriting()
-                                            currentPath.clear()
-                                            particles.clear()
-                                        } else {
-                                            // Remove last stroke
-                                            handwritingViewModel.removeLastStroke()
-                                        }
-                                    },
-                                    enabled = handwritingState.strokes.isNotEmpty()
-                                ) {
-                                    Icon(
-                                        imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(
-                                            R.drawable.ic_undo
-                                        ),
-                                        contentDescription = stringResource(R.string.undo),
-                                        tint = if (handwritingState.strokes.isNotEmpty())
-                                            MaterialTheme.colorScheme.primary
-                                        else
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                    )
-                                }
-                            }
-
-                            // Clear button
-                            TextButton(
-                                onClick = {
-                                    handwritingViewModel.clearStrokes()
-                                    launcherViewModel.resetFilterHandwriting()
-                                    // Also clear visual effects
-                                    currentPath.clear()
-                                    particles.clear()
-                                },
-                                enabled = handwritingState.strokes.isNotEmpty()
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.clear_action),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-                }
-            ) { measurables, constraints ->
-                val row = measurables.first().measure(constraints)
-                layout(row.width, row.height) {
-                    if (showActions) row.place(0, 0)
-                }
+        ) { (canvas, actions), constraints ->
+            // The row's height is always reserved, also while it is hidden
+            val row = actions.measure(constraints.copy(minHeight = 0))
+            val spaceAboveRow = (constraints.maxHeight - row.height).coerceAtLeast(0)
+            val height = lerp(
+                canvasHeight.roundToPx().coerceAtMost(spaceAboveRow), spaceAboveRow, expansion.value
+            )
+            if (expansion.value == 1f) expandedCanvasHeight[0] = height
+            val area = canvas.measure(constraints.copy(minHeight = height, maxHeight = height))
+            layout(constraints.maxWidth, height + row.height) {
+                area.place(0, 0)
+                if (showActions) row.place(0, height)
             }
         }
 
         // Results: loading spinner, then calculator / currency / unit / app grid / no-results
+        if (canvasOnly) return@Column
+        // Text is recognized a moment before the apps are filtered by it. Until then the "results"
+        // are still every app, which must not flash up when the list is deferred.
+        if (listDeferred && !launcherState.handwritingGestureMatched &&
+            launcherState.handwritingFilteredApps === launcherState.apps
+        ) return@Column
+        // Results fade in while a canvas that had the whole space makes room for them
+        val resultsModifier = if (loadAllAppsOnOpen) Modifier else Modifier.graphicsLayer {
+            alpha = 1f - expansion.value
+        }
         if (launcherState.isLoading) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxSize(),
+                modifier = resultsModifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
                 androidx.compose.material3.CircularProgressIndicator()
@@ -594,12 +646,26 @@ fun HandwritingModeScreen(
                 onAddShortcut = onAddShortcut,
                 onAddGesture = onAddGesture,
                 onDismiss = onDismiss,
+                modifier = resultsModifier,
                 shortcutResults = launcherState.handwritingShortcutResults,
                 // A matched gesture carries assigned shortcuts but no text query, so surface them.
-                forceShowShortcuts = launcherState.handwritingGestureMatched,
-                loadAllAppsOnOpen = loadAllAppsOnOpen,
-                allAppsRevealed = allAppsRevealed,
-                onRevealAllApps = { launcherViewModel.revealAllApps() }
+                forceShowShortcuts = launcherState.handwritingGestureMatched
+            )
+        }
+    }
+
+    // In the hidden action row's place, until there is ink. The strip it sits in is not for writing:
+    // swiping it sideways switches modes (the canvas can't) and dragging it up expands the sheet.
+    if (!loadAllAppsOnOpen) {
+        AnimatedVisibility(
+            visible = canvasOnly && !inkVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            DeferredAppsPlaceholder(
+                onReveal = { launcherViewModel.revealAllApps() },
+                fillArea = false
             )
         }
     }

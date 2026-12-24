@@ -874,17 +874,21 @@ fun SearchModeResults(
  * composed at all, just the "Show all apps" button. The button lives as the single item of a
  * [LazyColumn] so dragging anywhere — including on the button — scrolls (which the sheet turns
  * into an expand-and-reveal), while a tap reveals directly. Keeps the open as cheap as possible.
+ *
+ * With [fillArea] off it is only a strip along the bottom, for handwriting mode, where the space
+ * above is for writing. The strip leaves sideways swipes to the mode pager.
  */
 @Composable
 fun DeferredAppsPlaceholder(
     onReveal: () -> Unit,
     modifier: Modifier = Modifier,
+    fillArea: Boolean = true,
 ) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = if (fillArea) modifier.fillMaxSize() else modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.Bottom,
         horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(bottom = 28.dp)
+        contentPadding = PaddingValues(top = if (fillArea) 0.dp else 16.dp, bottom = 28.dp)
     ) {
         item {
             ShowAllAppsButton(onClick = onReveal)
