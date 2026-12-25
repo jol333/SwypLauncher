@@ -47,8 +47,10 @@ import androidx.lifecycle.lifecycleScope
 import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.domain.model.IconPackInfo
 import com.joyal.swyplauncher.domain.model.LauncherMode
+import com.joyal.swyplauncher.domain.model.LaunchTarget
 import com.joyal.swyplauncher.domain.repository.AppRepository
 import com.joyal.swyplauncher.domain.repository.IconPackRepository
+import com.joyal.swyplauncher.domain.repository.LaunchTargetRepository
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.domain.usecase.GetInstalledAppsUseCase
 import com.joyal.swyplauncher.ui.settings.BentoSettingsScreen
@@ -78,6 +80,9 @@ class SettingsActivity : AppCompatActivity() {
     lateinit var appRepository: AppRepository
 
     @Inject
+    lateinit var launchTargetRepository: LaunchTargetRepository
+
+    @Inject
     lateinit var iconPackRepository: IconPackRepository
 
     private val isAssistantConfigured = mutableStateOf(false)
@@ -89,6 +94,9 @@ class SettingsActivity : AppCompatActivity() {
     // Separate state for shortcuts count to update on resume without affecting bottom sheet
     private val shortcutsCount = mutableIntStateOf(0)
     private val gesturesCount = mutableIntStateOf(0)
+    // How many of them hold something that can't be opened any more
+    private val shortcutsToFix = mutableIntStateOf(0)
+    private val gesturesToFix = mutableIntStateOf(0)
 
     // Icon pack tile: installed packs (none = no tile), the one applied, individually picked icons
     private val iconPacks = mutableStateOf<List<IconPackInfo>>(emptyList())
@@ -133,6 +141,8 @@ class SettingsActivity : AppCompatActivity() {
                     screenEntryTimestamp = screenEntryTimestamp.longValue,
                     shortcutsCount = shortcutsCount.intValue,
                     gesturesCount = gesturesCount.intValue,
+                    shortcutsToFix = shortcutsToFix.intValue,
+                    gesturesToFix = gesturesToFix.intValue,
                     iconPacks = iconPacks.value,
                     selectedIconPack = selectedIconPack.value,
                     pickedIconCount = pickedIconCount.intValue,
@@ -149,18 +159,19 @@ class SettingsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         checkAssistantStatus()
-        // Refresh shortcut/gesture counts when returning from ShortcutsActivity. The reads
-        // parse JSON and deserialize gestures, so do that off the main thread and publish
-        // the counts back to Compose state.
+        // Refreshed when returning from the magic word and gesture screens. Off the main thread:
+        // it parses JSON and looks up everything they open, to say how many need fixing.
         lifecycleScope.launch {
-            val (shortcuts, gestures) = withContext(Dispatchers.Default) {
-                val shortcutCount = (preferencesRepository.getAppShortcuts().keys +
-                    preferencesRepository.getShortcutSearchAliases().keys).size
-                val gestureCount = preferencesRepository.getCustomGestures().size
-                shortcutCount to gestureCount
+            val (words, gestures) = withContext(Dispatchers.Default) {
+                preferencesRepository.getMagicWords().map { it.targets } to
+                    preferencesRepository.getCustomGestures().map { it.targets }
             }
-            shortcutsCount.intValue = shortcuts
-            gesturesCount.intValue = gestures
+            shortcutsCount.intValue = words.size
+            gesturesCount.intValue = gestures.size
+            suspend fun countBroken(all: List<List<LaunchTarget>>) =
+                all.count { targets -> targets.any { launchTargetRepository.findProblem(it) != null } }
+            shortcutsToFix.intValue = countBroken(words)
+            gesturesToFix.intValue = countBroken(gestures)
         }
         // The apps shown in previews, without the hidden ones. Reloaded on every resume (the list
         // itself is cached) because apps can be hidden while this screen is in the background.

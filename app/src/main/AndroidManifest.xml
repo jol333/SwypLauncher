@@ -55,13 +55,15 @@
         <activity
             android:name=".ShortcutsActivity"
             android:exported="false"
-            android:label="App Shortcuts"
+            android:label="@string/magic_words_title"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.SwypLauncher.Translucent" />
 
         <activity
             android:name=".CustomGesturesActivity"
             android:exported="false"
-            android:label="Gestures"
+            android:label="@string/gestures_title"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.SwypLauncher.Translucent" />
 
         <activity

@@ -6,7 +6,9 @@ import androidx.core.content.edit
 import com.joyal.swyplauncher.domain.model.AppIconChoice
 import com.joyal.swyplauncher.domain.model.IconPackIcon
 import com.joyal.swyplauncher.domain.model.LauncherMode
+import com.joyal.swyplauncher.domain.model.MagicWord
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
+import com.joyal.swyplauncher.util.LaunchTargetCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.json.JSONObject
 import javax.inject.Inject
@@ -167,34 +169,6 @@ class PreferencesRepositoryImpl @Inject constructor(
         prefs.edit { putStringSet(KEY_HIDDEN_SHORTCUTS, current) }
     }
 
-    // Shortcut ids can contain arbitrary characters, so use JSON rather than the delimiter
-    // scheme used for app aliases (which would be ambiguous here).
-    override fun getShortcutSearchAliases(): Map<String, Set<String>> {
-        val raw = prefs.getString(KEY_SHORTCUT_SEARCH_ALIASES, null) ?: return emptyMap()
-        return try {
-            val json = org.json.JSONObject(raw)
-            buildMap {
-                json.keys().forEach { word ->
-                    val arr = json.getJSONArray(word)
-                    val ids = buildSet {
-                        for (i in 0 until arr.length()) add(arr.getString(i))
-                    }
-                    if (ids.isNotEmpty()) put(word, ids)
-                }
-            }
-        } catch (e: Exception) {
-            emptyMap()
-        }
-    }
-
-    override fun setShortcutSearchAliases(aliases: Map<String, Set<String>>) {
-        val json = org.json.JSONObject()
-        aliases.forEach { (word, ids) ->
-            json.put(word, org.json.JSONArray(ids.toList()))
-        }
-        prefs.edit { putString(KEY_SHORTCUT_SEARCH_ALIASES, json.toString()) }
-    }
-
     override fun getEnabledModes(): List<LauncherMode> {
         val saved = prefs.getString(KEY_ENABLED_MODES, null)
         return if (saved != null) {
@@ -244,27 +218,44 @@ class PreferencesRepositoryImpl @Inject constructor(
         prefs.edit { putInt(KEY_BLUR_LEVEL, level) }
     }
 
-    override fun getAppShortcuts(): Map<String, Set<String>> {
-        val json = prefs.getString(KEY_APP_SHORTCUTS, null) ?: return emptyMap()
+    // The stored text and what it parsed to: this is read on every keystroke in the assistant
+    @Volatile
+    private var parsedMagicWords: Pair<String, List<MagicWord>>? = null
+
+    override fun getMagicWords(): List<MagicWord> {
+        val raw = prefs.getString(KEY_MAGIC_WORDS, null)
+        parsedMagicWords?.let { (text, words) -> if (text == raw) return words }
+        // Not saved in this form yet: take over the ones from the two older keys, which are left
+        // as they are
+        val words = raw?.let(LaunchTargetCodec::decodeWords)
+            ?: return LaunchTargetCodec.fromLegacy(legacyAppWords(), legacyShortcutWords())
+        parsedMagicWords = raw to words
+        return words
+    }
+
+    override fun setMagicWords(words: List<MagicWord>) {
+        prefs.edit { putString(KEY_MAGIC_WORDS, LaunchTargetCodec.encodeWords(words)) }
+    }
+
+    // Before KEY_MAGIC_WORDS: "word:id,id|word:…" for apps
+    private fun legacyAppWords(): Map<String, Set<String>> =
+        prefs.getString(KEY_APP_SHORTCUTS, null).orEmpty().split("|")
+            .map { it.split(":") }
+            .filter { it.size == 2 && it[0].isNotEmpty() }
+            .associate { (word, ids) -> word to ids.split(",").toSet() }
+
+    // Before KEY_MAGIC_WORDS: a JSON object of word -> ["packageName/shortcutId"] for app shortcuts
+    private fun legacyShortcutWords(): Map<String, Set<String>> {
+        val raw = prefs.getString(KEY_SHORTCUT_SEARCH_ALIASES, null) ?: return emptyMap()
         return try {
-            json.split("|").filter { it.isNotBlank() }.associate { entry ->
-                val parts = entry.split(":")
-                if (parts.size == 2) {
-                    parts[0] to parts[1].split(",").toSet()
-                } else {
-                    "" to emptySet()
-                }
-            }.filterKeys { it.isNotEmpty() }
+            val json = org.json.JSONObject(raw)
+            json.keys().asSequence().associateWith { word ->
+                val ids = json.getJSONArray(word)
+                (0 until ids.length()).mapTo(LinkedHashSet()) { ids.getString(it) }
+            }
         } catch (e: Exception) {
             emptyMap()
         }
-    }
-
-    override fun setAppShortcuts(shortcuts: Map<String, Set<String>>) {
-        val json = shortcuts.entries.joinToString("|") { (shortcut, apps) ->
-            "$shortcut:${apps.joinToString(",")}"
-        }
-        prefs.edit { putString(KEY_APP_SHORTCUTS, json) }
     }
 
     override fun getCustomGestures(): List<com.joyal.swyplauncher.domain.model.CustomGesture> {
@@ -400,6 +391,7 @@ class PreferencesRepositoryImpl @Inject constructor(
         private const val KEY_USAGE_STATS_PERMISSION_PROMPTED = "usage_stats_permission_prompted"
         private const val KEY_BACKGROUND_BLUR_ENABLED = "background_blur_enabled"
         private const val KEY_BLUR_LEVEL = "blur_level"
+        private const val KEY_MAGIC_WORDS = "magic_words"
         private const val KEY_APP_SHORTCUTS = "app_shortcuts"
         private const val KEY_CUSTOM_GESTURES = "custom_gestures"
         private const val KEY_APP_LANGUAGE = "app_language"

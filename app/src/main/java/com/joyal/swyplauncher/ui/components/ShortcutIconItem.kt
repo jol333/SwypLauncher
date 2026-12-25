@@ -48,7 +48,6 @@ fun ShortcutIconItem(
     showContextMenu: Boolean = false,
     onDismissMenu: () -> Unit = {},
     onHide: () -> Unit = {},
-    onSaveAlias: (String) -> Unit = {},
     onUnhide: () -> Unit = {},
     showHideOption: Boolean = true
 ) {
@@ -109,7 +108,6 @@ fun ShortcutIconItem(
                 shortcut = shortcut,
                 onDismiss = onDismissMenu,
                 onHide = onHide,
-                onSaveAlias = onSaveAlias,
                 onUnhide = onUnhide,
                 showHideOption = showHideOption
             )
@@ -121,7 +119,7 @@ fun ShortcutIconItem(
  * Renders a shortcut icon on a dark surface: dark icons get a white rounded backing (with the
  * icon inset) so they stay visible; light icons render directly; a null [bitmap] shows a faint
  * placeholder. Shared by the shortcut result grid ([ShortcutIconItem]), the app context menu,
- * and the shortcut editor. [darkBackingSize] defaults to [size] (used only where the dark
+ * and what magic words and gestures show. [darkBackingSize] defaults to [size] (used only where the dark
  * backing differs from the normal icon size, e.g. the compact context-menu row).
  */
 @Composable

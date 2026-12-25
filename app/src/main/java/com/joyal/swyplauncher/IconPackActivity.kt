@@ -4,7 +4,6 @@ import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -16,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.joyal.swyplauncher.domain.model.AppInfo
+import com.joyal.swyplauncher.ui.components.SwipeDismissContainer
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.domain.repository.IconPackRepository
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
@@ -96,9 +96,7 @@ private fun IconPackOrchestrator(
     }
 
     SwipeDismissContainer(
-        orientation = Orientation.Horizontal,
         onDismiss = { if (isFinishing) onBack() else isFinishing = true },
-        startFromEdge = true,
         manualDismissTrigger = isFinishing
     ) {
         IconPackScreen(

@@ -83,6 +83,8 @@ fun BentoSettingsScreen(
     screenEntryTimestamp: Long = 0L,
     shortcutsCount: Int = 0,
     gesturesCount: Int = 0,
+    shortcutsToFix: Int = 0,
+    gesturesToFix: Int = 0,
     // Installed icon packs; the Icon pack tile is left out entirely while there are none
     iconPacks: List<IconPackInfo> = emptyList(),
     selectedIconPack: String? = null,
@@ -589,6 +591,7 @@ fun BentoSettingsScreen(
                 ) {
                     AppShortcutsCard(
                         count = shortcutsCount,
+                        toFix = shortcutsToFix,
                         onClick = {
                             context.startActivity(
                                 Intent(
@@ -602,6 +605,7 @@ fun BentoSettingsScreen(
                     )
                     CustomGesturesCard(
                         count = gesturesCount,
+                        toFix = gesturesToFix,
                         onClick = {
                             context.startActivity(
                                 Intent(

@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -181,10 +182,15 @@ private const val MAX_EVEN_ACTIONS = 4
 /** In a scrolling strip: narrow enough that the fifth action peeks in at the edge. */
 private val ScrollingActionWidth = 68.dp
 
+/** In a menu of nothing but a few actions, which is only as wide as they are. */
+private val CompactActionWidth = 76.dp
+private val StripPadding = 6.dp
+
 /**
  * The long-press menu of an app or app shortcut: [shortcuts] on top (scrolls when the screen is
  * short), a strip of labelled [actions], and the well-known [iconActions] as icons only (a long
- * press shows their name). See [GenieMenuPopup] for how it opens.
+ * press shows their name). With only a few [actions] the menu is just as wide as they need. See
+ * [GenieMenuPopup] for how it opens.
  */
 @Composable
 internal fun GenieContextMenu(
@@ -194,7 +200,11 @@ internal fun GenieContextMenu(
     ready: Boolean = true,
     shortcuts: (@Composable ColumnScope.() -> Unit)? = null
 ) {
-    GenieMenuPopup(genie, ready = ready) {
+    val isCompact = shortcuts == null && iconActions.isEmpty() && actions.size <= MAX_EVEN_ACTIONS
+    // The labels grow with the font size
+    val actionWidth = CompactActionWidth * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val menuWidth = if (isCompact) minOf(actionWidth * actions.size + StripPadding * 2, MenuWidth) else MenuWidth
+    GenieMenuPopup(genie, menuWidth = menuWidth, ready = ready) {
         if (shortcuts != null) {
             Column(
                 modifier = Modifier
@@ -206,7 +216,7 @@ internal fun GenieContextMenu(
             )
         }
         ActionStrip(actions)
-        IconActionRow(iconActions)
+        if (iconActions.isNotEmpty()) IconActionRow(iconActions)
     }
 }
 
@@ -296,8 +306,12 @@ internal fun GenieMenuPopup(
             layout(constraints.maxWidth, constraints.maxHeight) {
                 val origin = geometry.origin
                 val anchor = geometry.anchor?.translate(-origin) ?: return@layout
-                val preferredX = if (layoutDirection == LayoutDirection.Ltr) anchor.left
-                else anchor.right - width
+                val preferredX = when {
+                    // In the middle of something wider than itself, like a card
+                    width < anchor.width -> anchor.center.x - width / 2
+                    layoutDirection == LayoutDirection.Ltr -> anchor.left
+                    else -> anchor.right - width
+                }
                 val x = preferredX
                     .coerceIn(margin, (constraints.maxWidth - margin - width).coerceAtLeast(margin))
 
@@ -369,7 +383,7 @@ private fun ActionStrip(actions: List<ContextMenuAction>) {
             .then(
                 if (scrolls) Modifier.sideFade(scrollState).horizontalScroll(scrollState) else Modifier
             )
-            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .padding(horizontal = StripPadding, vertical = 4.dp)
     ) {
         actions.forEach { action ->
             Column(

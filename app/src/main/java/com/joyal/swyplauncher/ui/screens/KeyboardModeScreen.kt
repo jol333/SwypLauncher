@@ -125,21 +125,23 @@ fun KeyboardModeScreen(
     LaunchedEffect(
         launcherState.keyboardFilteredApps,
         launcherState.keyboardShortcutResults,
+        launcherState.keyboardTargets,
         autoOpenSingleResult,
         searchQuery
     ) {
         if (!autoOpenSingleResult || searchQuery.isEmpty() || selectionActive) return@LaunchedEffect
         val apps = launcherState.keyboardFilteredApps
         val shortcuts = launcherState.keyboardShortcutResults
-        // Only auto-open when the total (apps + shortcuts) is exactly one result
-        if (apps.size + shortcuts.size != 1) return@LaunchedEffect
+        val targets = launcherState.keyboardTargets
+        // Only auto-open when the total (apps + shortcuts + targets) is exactly one result
+        if (apps.size + shortcuts.size + targets.size != 1) return@LaunchedEffect
         kotlinx.coroutines.delay(300) // Small delay to avoid accidental opens
         if (selectionActive) return@LaunchedEffect // selection started during the delay
-        if (apps.size == 1) {
-            val app = apps[0]
-            launcherViewModel.launchApp(app.packageName, app.activityName)
-        } else {
-            launcherViewModel.launchShortcut(shortcuts[0])
+        when {
+            apps.size == 1 -> launcherViewModel.launchApp(apps[0].packageName, apps[0].activityName)
+            shortcuts.size == 1 -> launcherViewModel.launchShortcut(shortcuts[0])
+            // The sheet stays to show why it couldn't be opened
+            !launcherViewModel.launchTarget(targets[0]) -> return@LaunchedEffect
         }
         onDismiss()
     }
@@ -250,6 +252,7 @@ fun KeyboardModeScreen(
                     onAddShortcut = onAddShortcut,
                     onDismiss = onDismiss,
                     shortcutResults = launcherState.keyboardShortcutResults,
+                    targets = launcherState.keyboardTargets,
                     loadAllAppsOnOpen = loadAllAppsOnOpen,
                     allAppsRevealed = allAppsRevealed,
                     onRevealAllApps = { launcherViewModel.revealAllApps() }

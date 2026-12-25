@@ -23,7 +23,6 @@ import com.joyal.swyplauncher.ui.components.AppSelectionBar
 import com.joyal.swyplauncher.ui.components.AppSelectionState
 import com.joyal.swyplauncher.ui.components.BulkActionUndoPill
 import com.joyal.swyplauncher.ui.components.GlassBackdrop
-import com.joyal.swyplauncher.ui.components.GestureRecorderDialog
 import com.joyal.swyplauncher.ui.components.MoveToCategoryDialog
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import kotlinx.coroutines.Dispatchers
@@ -32,13 +31,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-private enum class BulkDialog { CATEGORY, GESTURE }
-
 private const val UNDO_VISIBLE_MS = 5_000L
 
 /**
  * Everything multi-select puts on top of the sheet: the action bar while selecting, the Undo pill
- * after an action, and the dialogs the actions open. Kept apart from AssistantScreen so the
+ * after an action, and the category dialog. Kept apart from AssistantScreen so the
  * selection's state (count, sort order, hidden apps) is read here and never recomposes the sheet.
  *
  * Selection ends when the mode changes (the actions differ per mode) and after every action.
@@ -52,12 +49,10 @@ fun AppSelectionHost(
     // The sheet's content, recorded while selecting: shown blurred through the bar (blur on only)
     backdrop: GlassBackdrop,
     modifier: Modifier = Modifier,
-    // An app to set a gesture for, from its long-press menu: same dialog and Undo as for a selection
-    gestureAppId: String? = null,
-    onGestureAppHandled: () -> Unit = {},
-    // Opens the full-screen magic word editor for the selected apps (hosted by AssistantScreen,
-    // which ends the selection once the word is saved)
-    onMagicWord: (Set<String>) -> Unit
+    // Open the full-screen magic word or gesture editor for the selected apps; the selection ends
+    // once something is saved there
+    onMagicWord: (Set<String>) -> Unit,
+    onGesture: (Set<String>) -> Unit
 ) {
     val sortOrder by launcherViewModel.appSortOrder.collectAsState()
     // Hidden apps the grids can show (search with "show hidden apps" on): selecting only those
@@ -89,9 +84,9 @@ fun AppSelectionHost(
         }
     }
 
-    var dialog by remember { mutableStateOf<BulkDialog?>(null) }
-    // The selection as it was when the dialog opened: what the dialog's action applies to
-    var dialogIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // The selection as it was when the category dialog opened, which is what it applies to; null
+    // while it is closed
+    var categoryIds by remember { mutableStateOf<Set<String>?>(null) }
     var undo by remember { mutableStateOf<LauncherViewModel.BulkActionResult?>(null) }
     var undoVisible by remember { mutableStateOf(false) }
 
@@ -108,22 +103,9 @@ fun AppSelectionHost(
     }
 
     fun finish(result: LauncherViewModel.BulkActionResult?) {
-        dialog = null
+        categoryIds = null
         selection.exit()
         if (result != null) undo = result
-    }
-
-    fun open(which: BulkDialog) {
-        dialogIds = selection.selectedIds()
-        if (dialogIds.isNotEmpty()) dialog = which
-    }
-
-    LaunchedEffect(gestureAppId) {
-        if (gestureAppId != null) {
-            dialogIds = setOf(gestureAppId)
-            dialog = BulkDialog.GESTURE
-            onGestureAppHandled()
-        }
     }
 
     Box(modifier = modifier.padding(12.dp), contentAlignment = Alignment.BottomCenter) {
@@ -158,44 +140,23 @@ fun AppSelectionHost(
                 backdrop = backdrop.takeIf { isBlurEnabled },
                 onHide = { finish(launcherViewModel.hideApps(selection.selectedIds())) },
                 onUnhide = { finish(launcherViewModel.unhideApps(selection.selectedIds())) },
-                onCategory = { open(BulkDialog.CATEGORY) },
+                onCategory = { categoryIds = selection.selectedIds().ifEmpty { null } },
                 onMagicWord = { onMagicWord(selection.selectedIds()) },
-                onGesture = { open(BulkDialog.GESTURE) }
+                onGesture = { onGesture(selection.selectedIds()) }
             )
         }
     }
 
-    when (dialog) {
-        BulkDialog.CATEGORY -> {
-            val categories = remember { launcherViewModel.categoryNames() }
-            val canReset = remember(dialogIds) { launcherViewModel.hasCategoryOverride(dialogIds) }
-            MoveToCategoryDialog(
-                appCount = dialogIds.size,
-                categories = categories,
-                canReset = canReset,
-                onConfirm = { name -> finish(launcherViewModel.moveAppsToCategory(dialogIds, name)) },
-                onReset = { finish(launcherViewModel.moveAppsToCategory(dialogIds, null)) },
-                onDismiss = { dialog = null }
-            )
-        }
-
-        BulkDialog.GESTURE -> GestureRecorderDialog(
-            appCount = dialogIds.size,
-            appName = remember(dialogIds) {
-                dialogIds.singleOrNull()?.let { id ->
-                    val state = launcherViewModel.uiState.value
-                    (state.apps.asSequence() + state.searchableHiddenApps)
-                        .find { it.getIdentifier() == id }?.label
-                }
-            },
-            findConflict = launcherViewModel::findConflictingGesture,
-            onSave = { stroke -> finish(launcherViewModel.addGesture(stroke, dialogIds)) },
-            onAddToExisting = { gesture ->
-                finish(launcherViewModel.addAppsToGesture(gesture.id, dialogIds))
-            },
-            onDismiss = { dialog = null }
+    categoryIds?.let { ids ->
+        val categories = remember { launcherViewModel.categoryNames() }
+        val canReset = remember(ids) { launcherViewModel.hasCategoryOverride(ids) }
+        MoveToCategoryDialog(
+            appCount = ids.size,
+            categories = categories,
+            canReset = canReset,
+            onConfirm = { name -> finish(launcherViewModel.moveAppsToCategory(ids, name)) },
+            onReset = { finish(launcherViewModel.moveAppsToCategory(ids, null)) },
+            onDismiss = { categoryIds = null }
         )
-
-        null -> Unit
     }
 }

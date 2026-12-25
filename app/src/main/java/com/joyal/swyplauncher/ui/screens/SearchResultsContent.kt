@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -69,6 +70,8 @@ import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.ShortcutIcon
 import com.joyal.swyplauncher.domain.model.ShortcutSearchItem
+import com.joyal.swyplauncher.ui.model.TriggerTarget
+import com.joyal.swyplauncher.ui.targets.TargetResultItem
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.ui.components.AppIconItem
 import com.joyal.swyplauncher.ui.components.AllAppsHeaderRow
@@ -93,6 +96,7 @@ import com.joyal.swyplauncher.util.playStoreSearchIntent
 import com.joyal.swyplauncher.util.safeStartActivity
 import com.joyal.swyplauncher.util.shareText
 import com.joyal.swyplauncher.util.webSearchIntent
+import kotlinx.coroutines.launch
 
 /**
  * Shared composables for the launcher's search-driven mode screens
@@ -131,7 +135,8 @@ fun AppResultGrid(
     onLaunchShortcut: ((ShortcutSearchItem) -> Unit)? = null,
     loadShortcutIcon: (suspend (ShortcutSearchItem) -> ShortcutIcon?)? = null,
     onHideShortcut: ((ShortcutSearchItem) -> Unit)? = null,
-    onSaveShortcutAlias: ((ShortcutSearchItem, String) -> Unit)? = null,
+    // Links, settings screens, contacts and files that a magic word or gesture shows
+    onLaunchTarget: ((TriggerTarget) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 100.dp),
     horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(24.dp),
@@ -210,6 +215,7 @@ fun AppResultGrid(
                         is AppListItem.App -> item.appInfo.getIdentifier()
                         is AppListItem.Shortcut ->
                             "shortcut_${item.shortcut.packageName}/${item.shortcut.id}"
+                        is AppListItem.Target -> "target_${item.item.target.key}"
                         is AppListItem.CategoryHeader -> "header_${item.category}"
                         // Index-suffixed: the apps/shortcuts sections can each contribute one
                         is AppListItem.Divider -> "divider_$index"
@@ -223,6 +229,7 @@ fun AppResultGrid(
                         is AppListItem.AllAppsHeader -> GridItemSpan(gridSize)
                         is AppListItem.App -> GridItemSpan(1)
                         is AppListItem.Shortcut -> GridItemSpan(1)
+                        is AppListItem.Target -> GridItemSpan(1)
                     }
                 },
                 // Lets the grid recycle a scrolled-off cell only for an item of the same kind
@@ -233,6 +240,7 @@ fun AppResultGrid(
                         is AppListItem.CategoryHeader -> 2
                         is AppListItem.Divider -> 3
                         is AppListItem.AllAppsHeader -> 4
+                        is AppListItem.Target -> 5
                     }
                 }
             ) { index ->
@@ -335,9 +343,6 @@ fun AppResultGrid(
                                 onHide = {
                                     onHideShortcut?.invoke(item.shortcut)
                                     onSetSelectedIndex(-1)
-                                },
-                                onSaveAlias = { word ->
-                                    onSaveShortcutAlias?.invoke(item.shortcut, word)
                                 }
                             )
                         }
@@ -347,6 +352,23 @@ fun AppResultGrid(
                                 .then(if (selectionActive) Modifier.alpha(0.3f) else Modifier),
                             contentAlignment = Alignment.Center
                         ) { shortcutIcon() }
+                    }
+
+                    // Can't be selected either, for the same reason
+                    is AppListItem.Target -> Box(
+                        modifier = Modifier
+                            .then(if (centerItems) Modifier.fillMaxWidth() else Modifier)
+                            .then(if (selectionActive) Modifier.alpha(0.3f) else Modifier),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        TargetResultItem(
+                            item = item.item,
+                            onClick = { if (!selectionActive) onLaunchTarget?.invoke(item.item) },
+                            onLongClick = { if (!selectionActive) onSetSelectedIndex(index) },
+                            cornerRadiusPercent = cornerRadius,
+                            showContextMenu = !selectionActive && selectedAppIndex == index,
+                            onDismissMenu = { onSetSelectedIndex(-1) }
+                        )
                     }
                 }
             }
@@ -764,6 +786,8 @@ fun SearchModeResults(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     shortcutResults: List<ShortcutSearchItem> = emptyList(),
+    // What the magic word or gesture shows besides apps and app shortcuts
+    targets: List<TriggerTarget> = emptyList(),
     // Shortcut results are normally hidden when there's no text query (the plain full-app view).
     // A matched gesture has no query yet still carries assigned shortcuts, so it opts in here.
     forceShowShortcuts: Boolean = false,
@@ -798,12 +822,12 @@ fun SearchModeResults(
             modifier = modifier
         )
 
-        smartApps.isNotEmpty() || appsToShow.isNotEmpty() || shortcutResults.isNotEmpty() -> {
+        smartApps.isNotEmpty() || appsToShow.isNotEmpty() || shortcutResults.isNotEmpty() || targets.isNotEmpty() -> {
             val hiddenAppIds = remember(searchableHiddenApps) {
                 searchableHiddenApps.mapTo(HashSet()) { it.getIdentifier() }
             }
             val combinedAppList = remember(
-                smartApps, appsToShow, shortcutResults, sortOrder, query, gridSize, forceShowShortcuts
+                smartApps, appsToShow, shortcutResults, targets, sortOrder, query, gridSize, forceShowShortcuts
             ) {
                 val apps = combineAppListsWithHeaders(
                     smartApps,
@@ -816,13 +840,17 @@ fun SearchModeResults(
                 )
                 // Shortcut matches follow the app matches, visually separated when both exist.
                 // A gesture match (forceShowShortcuts) surfaces them even with no text query.
-                when {
+                val results = when {
                     shortcutResults.isEmpty() || (query.isEmpty() && !forceShowShortcuts) -> apps
                     apps.isEmpty() -> shortcutResults.map { AppListItem.Shortcut(it) }
                     else -> apps + AppListItem.Divider +
                         shortcutResults.map { AppListItem.Shortcut(it) }
                 }
+                // Chosen for exactly this word or gesture, so ahead of everything that merely
+                // matches it
+                targets.map { AppListItem.Target(it) } + results
             }
+            val scope = rememberCoroutineScope()
             AppResultGrid(
                 items = combinedAppList,
                 gridSize = gridSize,
@@ -849,8 +877,9 @@ fun SearchModeResults(
                 },
                 loadShortcutIcon = { launcherViewModel.loadShortcutIcon(it) },
                 onHideShortcut = { launcherViewModel.hideShortcut(it) },
-                onSaveShortcutAlias = { shortcut, word ->
-                    launcherViewModel.addShortcutAlias(word, shortcut)
+                onLaunchTarget = { target ->
+                    // The sheet only goes once it has opened; otherwise it shows what is wrong
+                    scope.launch { if (launcherViewModel.launchTarget(target)) onDismiss() }
                 },
                 sortOrder = sortOrder,
                 onSortOrderChange = launcherViewModel::setAppSortOrder

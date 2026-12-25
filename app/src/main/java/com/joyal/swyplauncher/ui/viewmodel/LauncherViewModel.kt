@@ -5,12 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.AppInfo
-import com.joyal.swyplauncher.domain.model.CustomGesture
-import com.joyal.swyplauncher.domain.model.InkStroke
+import com.joyal.swyplauncher.domain.model.LaunchTarget
 import com.joyal.swyplauncher.domain.model.LauncherMode
+import com.joyal.swyplauncher.domain.model.MagicWord
 import com.joyal.swyplauncher.domain.model.ShortcutIcon
 import com.joyal.swyplauncher.domain.model.ShortcutSearchItem
+import com.joyal.swyplauncher.domain.model.TriggerRef
+import com.joyal.swyplauncher.domain.model.matching
 import com.joyal.swyplauncher.domain.repository.CurrencyRepository
+import com.joyal.swyplauncher.domain.repository.LaunchTargetRepository
 import com.joyal.swyplauncher.domain.repository.ShortcutSearchRepository
 import com.joyal.swyplauncher.domain.usecase.GetCachedInstalledAppsUseCase
 import com.joyal.swyplauncher.domain.usecase.GetInstalledAppsUseCase
@@ -18,21 +21,24 @@ import com.joyal.swyplauncher.domain.usecase.GetSmartAppListUseCase
 import com.joyal.swyplauncher.domain.usecase.LaunchAppUseCase
 import com.joyal.swyplauncher.domain.usecase.ObserveAppChangesUseCase
 import com.joyal.swyplauncher.domain.usecase.RecordAppUsageUseCase
+import com.joyal.swyplauncher.ui.model.TriggerTarget
 import com.joyal.swyplauncher.ui.state.CurrencyResultState
 import com.joyal.swyplauncher.ui.state.LauncherUiState
+import com.joyal.swyplauncher.ui.state.TargetIssue
 import com.joyal.swyplauncher.ui.state.TimeZoneResultState
 import com.joyal.swyplauncher.ui.state.UnitResultState
 import com.joyal.swyplauncher.util.CurrencyUtil
-import com.joyal.swyplauncher.util.GestureRecognizer
 import com.joyal.swyplauncher.util.TimeZoneUtil
 import com.joyal.swyplauncher.util.UnitData
 import com.joyal.swyplauncher.util.UnitUtil
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -55,6 +61,7 @@ class LauncherViewModel @Inject constructor(
     private val preferencesRepository: com.joyal.swyplauncher.domain.repository.PreferencesRepository,
     private val currencyRepository: CurrencyRepository,
     private val shortcutSearchRepository: ShortcutSearchRepository,
+    private val launchTargetRepository: LaunchTargetRepository,
     @param:ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
@@ -161,8 +168,7 @@ class LauncherViewModel @Inject constructor(
         val keyboardQuery: String = "",
         val voiceQuery: String = "",
         val handwritingPrefix: String = "",
-        val handwritingGestureAppIds: Set<String>? = null,
-        val handwritingGestureShortcutIds: Set<String>? = null,
+        val handwritingGestureId: String? = null,
         val indexLetter: Char? = null
     )
 
@@ -290,39 +296,34 @@ class LauncherViewModel @Inject constructor(
         val keyboardQuery = filters.keyboardQuery
         val voiceQuery = filters.voiceQuery
         val handwritingPrefix = filters.handwritingPrefix
-        val handwritingGestureIds = filters.handwritingGestureAppIds
-        val handwritingGestureShortcutIds = filters.handwritingGestureShortcutIds
         val indexLetter = filters.indexLetter
 
         // Searches and gesture matches also include hidden apps when that preference is on
         val searchPool = searchPool(result.apps, result.searchableHiddenApps)
         // Null when no gesture is active, or the active one has nothing visible to show (then
         // the handwriting mode falls back to its recognized text, like a fresh gesture match)
-        val gestureResults = handwritingGestureIds?.let { ids ->
-            withContext(Dispatchers.Default) {
-                gestureResults(searchPool, ids, handwritingGestureShortcutIds)
-            }
+        val gestureResults = filters.handwritingGestureId?.let { id ->
+            withContext(Dispatchers.Default) { gestureResults(searchPool, id) }
         }
 
         val (keyboard, voice, handwriting, index) = withContext(Dispatchers.Default) {
-            val shortcuts =
-                if (keyboardQuery.isNotBlank() || voiceQuery.isNotBlank() || handwritingPrefix.isNotBlank()) {
-                    preferencesRepository.getAppShortcuts()
-                } else emptyMap()
+            val keyboardWordApps = magicWordAppIds(magicWordFor(keyboardQuery), searchPool)
+            val voiceWordApps = magicWordAppIds(magicWordFor(voiceQuery), searchPool)
+            val handwritingWordApps = magicWordAppIds(magicWordFor(handwritingPrefix), searchPool)
 
             val keyboard = refilterForRefresh(result) { _ ->
                 if (keyboardQuery.isBlank()) null
-                else searchPool.filter { matchesQueryOrShortcut(it, keyboardQuery, shortcuts, prefixMatch = false) }
+                else searchPool.filter { matchesQueryOrMagicWord(it, keyboardQuery, keyboardWordApps, prefixMatch = false) }
             }
             val voice = refilterForRefresh(result) { _ ->
                 if (voiceQuery.isBlank()) null
-                else searchPool.filter { matchesQueryOrShortcut(it, voiceQuery, shortcuts, prefixMatch = false) }
+                else searchPool.filter { matchesQueryOrMagicWord(it, voiceQuery, voiceWordApps, prefixMatch = false) }
             }
             val handwriting = refilterForRefresh(result) { apps ->
                 when {
-                    gestureResults != null -> gestureResults.first
+                    gestureResults != null -> gestureResults.apps
                     handwritingPrefix.isNotBlank() ->
-                        searchPool.filter { matchesQueryOrShortcut(it, handwritingPrefix, shortcuts, prefixMatch = true) }
+                        searchPool.filter { matchesQueryOrMagicWord(it, handwritingPrefix, handwritingWordApps, prefixMatch = true) }
                     else -> null
                 }
             }
@@ -347,9 +348,14 @@ class LauncherViewModel @Inject constructor(
                 Triple(
                     shortcutsFor(keyboardQuery, prefixMatch = false),
                     shortcutsFor(voiceQuery, prefixMatch = false),
-                    gestureResults?.second ?: shortcutsFor(handwritingPrefix, prefixMatch = true)
+                    gestureResults?.shortcuts ?: shortcutsFor(handwritingPrefix, prefixMatch = true)
                 )
             }
+
+        val keyboardTargets = magicWordTargets(magicWordFor(keyboardQuery), searchPool, keyboardShortcuts)
+        val voiceTargets = magicWordTargets(magicWordFor(voiceQuery), searchPool, voiceShortcuts)
+        val handwritingTargets = gestureResults?.targets
+            ?: magicWordTargets(magicWordFor(handwritingPrefix), searchPool, handwritingShortcuts)
 
         // May run off the main thread (cached pass), where a superseded load isn't stopped by a
         // dispatch back to main, so check before publishing.
@@ -362,15 +368,18 @@ class LauncherViewModel @Inject constructor(
                 handwritingFilteredApps = handwriting.first,
                 handwritingSmartApps = handwriting.second,
                 handwritingShortcutResults = handwritingShortcuts,
+                handwritingTargets = handwritingTargets,
                 handwritingGestureMatched = gestureResults != null,
                 indexFilteredApps = index.first,
                 indexSmartApps = index.second,
                 keyboardFilteredApps = keyboard.first,
                 keyboardSmartApps = keyboard.second,
                 keyboardShortcutResults = keyboardShortcuts,
+                keyboardTargets = keyboardTargets,
                 voiceFilteredApps = voice.first,
                 voiceSmartApps = voice.second,
                 voiceShortcutResults = voiceShortcuts,
+                voiceTargets = voiceTargets,
                 newlyInstalledAppPackage = result.newlyInstalledPackage,
                 isLoading = isLoading,
                 error = null
@@ -422,8 +431,7 @@ class LauncherViewModel @Inject constructor(
     fun filterAppsByPrefixHandwriting(prefix: String) {
         activeFilters = activeFilters.copy(
             handwritingPrefix = prefix,
-            handwritingGestureAppIds = null,
-            handwritingGestureShortcutIds = null
+            handwritingGestureId = null
         )
         handwritingFilterJob?.cancel()
         handwritingCurrencyJob?.cancel()
@@ -436,16 +444,19 @@ class LauncherViewModel @Inject constructor(
 
     private suspend fun runModeFilter(query: String, mode: CurrencyMode, prefixMatch: Boolean) {
         coroutineScope {
-            val parseResult = computeCalcOrCurrency(query)
+            val magicWord = magicWordFor(query)
+            // A converter would take the place of what the user set the word up to show
+            val parseResult =
+                if (magicWord != null) ParseResult(null, null, null) else computeCalcOrCurrency(query)
             ensureActive()
 
             val state = _uiState.value
+            val pool = searchPool(state.apps, state.searchableHiddenApps)
             val filtered = if (query.isBlank()) {
                 state.apps
             } else {
-                val shortcuts = preferencesRepository.getAppShortcuts()
-                searchPool(state.apps, state.searchableHiddenApps)
-                    .filter { matchesQueryOrShortcut(it, query, shortcuts, prefixMatch) }
+                val wordApps = magicWordAppIds(magicWord, pool)
+                pool.filter { matchesQueryOrMagicWord(it, query, wordApps, prefixMatch) }
             }
 
             val (smart, newlyInstalled) = if (filtered.isEmpty()) {
@@ -463,6 +474,7 @@ class LauncherViewModel @Inject constructor(
                 runCatching { shortcutSearchRepository.search(query, prefixMatch) }
                     .getOrDefault(emptyList())
             }
+            val targets = magicWordTargets(magicWord, pool, shortcutResults)
 
             ensureActive()
 
@@ -472,6 +484,7 @@ class LauncherViewModel @Inject constructor(
                         keyboardFilteredApps = filtered,
                         keyboardSmartApps = smart,
                         keyboardShortcutResults = shortcutResults,
+                        keyboardTargets = targets,
                         newlyInstalledAppPackage = newlyInstalled,
                         keyboardCalculatorResult = parseResult.calc,
                         keyboardCurrencyResult = parseResult.currency,
@@ -482,6 +495,7 @@ class LauncherViewModel @Inject constructor(
                         voiceFilteredApps = filtered,
                         voiceSmartApps = smart,
                         voiceShortcutResults = shortcutResults,
+                        voiceTargets = targets,
                         newlyInstalledAppPackage = newlyInstalled,
                         voiceCalculatorResult = parseResult.calc,
                         voiceCurrencyResult = parseResult.currency,
@@ -492,6 +506,7 @@ class LauncherViewModel @Inject constructor(
                         handwritingFilteredApps = filtered,
                         handwritingSmartApps = smart,
                         handwritingShortcutResults = shortcutResults,
+                        handwritingTargets = targets,
                         handwritingGestureMatched = false,
                         newlyInstalledAppPackage = newlyInstalled,
                         handwritingCalculatorResult = parseResult.calc,
@@ -767,27 +782,20 @@ class LauncherViewModel @Inject constructor(
     }
 
     /**
-     * Handwriting mode filter by matched custom gesture's assigned apps and app shortcuts.
-     * When none of them can be shown (hidden, uninstalled, or shortcut search off), the ink is
-     * treated as plain handwriting and [recognizedText] is searched instead.
+     * Handwriting mode filter by what the matched custom gesture [gestureId] opens. When none of it
+     * can be shown (all of it is hidden, say), the ink is treated as plain handwriting and
+     * [recognizedText] is searched instead.
      */
-    fun filterAppsByCustomGestureHandwriting(
-        appIds: Set<String>,
-        shortcutIds: Set<String>,
-        recognizedText: String
-    ) {
+    fun filterAppsByCustomGestureHandwriting(gestureId: String, recognizedText: String) {
         activeFilters = activeFilters.copy(
             handwritingPrefix = recognizedText,
-            handwritingGestureAppIds = appIds,
-            handwritingGestureShortcutIds = shortcutIds
+            handwritingGestureId = gestureId
         )
         handwritingFilterJob?.cancel()
         handwritingCurrencyJob?.cancel()
         handwritingFilterJob = viewModelScope.launch(Dispatchers.Default) {
             val state = _uiState.value
-            val results = gestureResults(
-                searchPool(state.apps, state.searchableHiddenApps), appIds, shortcutIds
-            )
+            val results = gestureResults(searchPool(state.apps, state.searchableHiddenApps), gestureId)
             if (results == null) {
                 if (recognizedText.isNotBlank()) {
                     runModeFilter(recognizedText, CurrencyMode.HANDWRITING, prefixMatch = true)
@@ -798,6 +806,7 @@ class LauncherViewModel @Inject constructor(
                             handwritingFilteredApps = state.apps,
                             handwritingSmartApps = smart,
                             handwritingShortcutResults = emptyList(),
+                            handwritingTargets = emptyList(),
                             handwritingGestureMatched = false,
                             newlyInstalledAppPackage = newlyInstalled,
                             handwritingCalculatorResult = null,
@@ -809,13 +818,14 @@ class LauncherViewModel @Inject constructor(
                 }
                 return@launch
             }
-            val (filtered, shortcuts) = results
-            val (smart, newlyInstalled) = computeSmartApps(filtered)
+            val (smart, newlyInstalled) = computeSmartApps(results.apps)
+            ensureActive()
             _uiState.update {
                 it.copy(
-                    handwritingFilteredApps = filtered,
+                    handwritingFilteredApps = results.apps,
                     handwritingSmartApps = smart,
-                    handwritingShortcutResults = shortcuts,
+                    handwritingShortcutResults = results.shortcuts,
+                    handwritingTargets = results.targets,
                     handwritingGestureMatched = true,
                     newlyInstalledAppPackage = newlyInstalled,
                     handwritingCalculatorResult = null,
@@ -827,48 +837,107 @@ class LauncherViewModel @Inject constructor(
         }
     }
 
-    /** A gesture's visible apps (from [pool]) and shortcuts, or null when it has neither. */
-    private suspend fun gestureResults(
-        pool: List<AppInfo>,
-        appIds: Set<String>,
-        shortcutIds: Set<String>?
-    ): Pair<List<AppInfo>, List<ShortcutSearchItem>>? {
+    private class GestureResults(
+        val apps: List<AppInfo>,
+        val shortcuts: List<ShortcutSearchItem>,
+        val targets: List<TriggerTarget>
+    )
+
+    /**
+     * What a gesture shows: its apps (from [pool]), app shortcuts and everything else it opens.
+     * Null when there is nothing to show, or the gesture has been deleted.
+     */
+    private suspend fun gestureResults(pool: List<AppInfo>, gestureId: String): GestureResults? {
+        val gesture = preferencesRepository.getCustomGestures().find { it.id == gestureId } ?: return null
+        val appIds = visibleAppIds(gesture.targets, pool)
         val apps = pool.filter { it.getIdentifier() in appIds }
-        val shortcuts = resolveGestureShortcuts(shortcutIds)
-        return if (apps.isEmpty() && shortcuts.isEmpty()) null else apps to shortcuts
+        val shortcuts = resolveShortcuts(gesture.targets)
+        val targets = otherTargets(
+            gesture.targets, TriggerRef.Gesture(gestureId), hasOtherResults = apps.isNotEmpty() || shortcuts.isNotEmpty()
+        )
+        return if (apps.isEmpty() && shortcuts.isEmpty() && targets.isEmpty()) null
+        else GestureResults(apps, shortcuts, targets)
     }
 
     /**
-     * Resolves a gesture's assigned app-shortcut identifiers to live [ShortcutSearchItem]s.
-     * Returns empty when the feature is disabled or the assistant role is missing (so a gesture
-     * created while shortcuts were enabled degrades gracefully to just its apps).
+     * The app shortcuts among [targets] that can be shown. Empty when the feature is disabled or
+     * the assistant role is missing (so a gesture made while shortcuts were enabled degrades
+     * gracefully to the rest of what it opens).
      */
-    private suspend fun resolveGestureShortcuts(shortcutIds: Set<String>?): List<ShortcutSearchItem> {
-        if (shortcutIds.isNullOrEmpty()) return emptyList()
+    private suspend fun resolveShortcuts(targets: List<LaunchTarget>): List<ShortcutSearchItem> {
+        val ids = targets.filterIsInstance<LaunchTarget.Shortcut>().mapTo(HashSet()) { it.id }
+        if (ids.isEmpty()) return emptyList()
         return runCatching { shortcutSearchRepository.getAllShortcuts(forResults = true) }
             .getOrDefault(emptyList())
-            .filter { it.identifier() in shortcutIds }
+            .filter { it.identifier() in ids }
+    }
+
+    private fun magicWordFor(query: String): MagicWord? =
+        if (query.isBlank()) null else preferencesRepository.getMagicWords().matching(query)
+
+    private fun magicWordAppIds(word: MagicWord?, pool: List<AppInfo>): Set<String> =
+        if (word == null) emptySet() else visibleAppIds(word.targets, pool)
+
+    /**
+     * The apps of [pool] that [targets] name. When an update renamed an app's launcher activity,
+     * the app is matched by its package (unless it is only missing because the user hid it).
+     */
+    private fun visibleAppIds(targets: List<LaunchTarget>, pool: List<AppInfo>): Set<String> {
+        val appTargets = targets.filterIsInstance<LaunchTarget.App>()
+        if (appTargets.isEmpty()) return emptySet()
+        val hidden = preferencesRepository.getHiddenApps()
+        return appTargets.mapNotNullTo(HashSet()) { target ->
+            (pool.find { it.getIdentifier() == target.id }
+                ?: pool.find { it.packageName == target.packageName }.takeIf { target.id !in hidden })
+                ?.getIdentifier()
+        }
+    }
+
+    private suspend fun magicWordTargets(
+        word: MagicWord?,
+        pool: List<AppInfo>,
+        shortcutResults: List<ShortcutSearchItem>
+    ): List<TriggerTarget> {
+        if (word == null) return emptyList()
+        val shortcutIds = word.targets.filterIsInstance<LaunchTarget.Shortcut>().mapTo(HashSet()) { it.id }
+        return otherTargets(
+            word.targets,
+            TriggerRef.Word(word.word),
+            hasOtherResults = visibleAppIds(word.targets, pool).isNotEmpty() ||
+                shortcutResults.any { it.identifier() in shortcutIds }
+        )
+    }
+
+    /**
+     * What [targets] open besides apps and app shortcuts, which are normal results. An app or
+     * shortcut that is gone only shows (to be fixed) when there would be nothing else: otherwise
+     * it would keep getting in the way of the ones that work.
+     */
+    private suspend fun otherTargets(
+        targets: List<LaunchTarget>,
+        trigger: TriggerRef,
+        hasOtherResults: Boolean
+    ): List<TriggerTarget> {
+        val (results, others) = targets.filter { it !is LaunchTarget.Unknown }
+            .partition { it is LaunchTarget.App || it is LaunchTarget.Shortcut }
+        val shown = if (others.isEmpty() && !hasOtherResults) {
+            results.filter { launchTargetRepository.findProblem(it) != null }
+        } else others
+        return shown.map { TriggerTarget(it, trigger) }
     }
 
     /** Apps a search or gesture matches against: the visible apps, then any searchable hidden ones. */
     private fun searchPool(apps: List<AppInfo>, searchableHiddenApps: List<AppInfo>): List<AppInfo> =
         if (searchableHiddenApps.isEmpty()) apps else apps + searchableHiddenApps
 
-    private fun matchesQueryOrShortcut(
+    private fun matchesQueryOrMagicWord(
         app: AppInfo,
         query: String,
-        shortcuts: Map<String, Set<String>>,
-        prefixMatch: Boolean = false
-    ): Boolean {
-        val matchesShortcut = shortcuts.any { (shortcut, appIds) ->
-            appIds.contains(app.getIdentifier()) && shortcut.equals(query, ignoreCase = true)
-        }
-        return matchesShortcut || if (prefixMatch) {
-            app.label.startsWith(query, ignoreCase = true)
-        } else {
-            app.label.contains(query, ignoreCase = true)
-        }
-    }
+        magicWordAppIds: Set<String>,
+        prefixMatch: Boolean
+    ): Boolean = app.getIdentifier() in magicWordAppIds ||
+        if (prefixMatch) app.label.startsWith(query, ignoreCase = true)
+        else app.label.contains(query, ignoreCase = true)
 
     // Index mode filter by first letter
     fun filterAppsByFirstLetterIndex(letter: Char) {
@@ -898,12 +967,11 @@ class LauncherViewModel @Inject constructor(
     fun resetFilterHandwriting() {
         activeFilters = activeFilters.copy(
             handwritingPrefix = "",
-            handwritingGestureAppIds = null,
-            handwritingGestureShortcutIds = null
+            handwritingGestureId = null
         )
         handwritingFilterJob?.cancel()
         handwritingCurrencyJob?.cancel()
-        resetFilter { copy(handwritingFilteredApps = apps, handwritingSmartApps = it.first, handwritingShortcutResults = emptyList(), handwritingGestureMatched = false, newlyInstalledAppPackage = it.second, handwritingCalculatorResult = null, handwritingCurrencyResult = null, handwritingUnitResult = null, handwritingTimeZoneResult = null) }
+        resetFilter { copy(handwritingFilteredApps = apps, handwritingSmartApps = it.first, handwritingShortcutResults = emptyList(), handwritingTargets = emptyList(), handwritingGestureMatched = false, newlyInstalledAppPackage = it.second, handwritingCalculatorResult = null, handwritingCurrencyResult = null, handwritingUnitResult = null, handwritingTimeZoneResult = null) }
     }
     fun resetFilterIndex() {
         activeFilters = activeFilters.copy(indexLetter = null)
@@ -913,13 +981,13 @@ class LauncherViewModel @Inject constructor(
         activeFilters = activeFilters.copy(keyboardQuery = "")
         keyboardFilterJob?.cancel()
         keyboardCurrencyJob?.cancel()
-        resetFilter { copy(keyboardFilteredApps = apps, keyboardSmartApps = it.first, keyboardShortcutResults = emptyList(), newlyInstalledAppPackage = it.second, keyboardCalculatorResult = null, keyboardCurrencyResult = null, keyboardUnitResult = null, keyboardTimeZoneResult = null) }
+        resetFilter { copy(keyboardFilteredApps = apps, keyboardSmartApps = it.first, keyboardShortcutResults = emptyList(), keyboardTargets = emptyList(), newlyInstalledAppPackage = it.second, keyboardCalculatorResult = null, keyboardCurrencyResult = null, keyboardUnitResult = null, keyboardTimeZoneResult = null) }
     }
     fun resetFilterVoice() {
         activeFilters = activeFilters.copy(voiceQuery = "")
         voiceFilterJob?.cancel()
         voiceCurrencyJob?.cancel()
-        resetFilter { copy(voiceFilteredApps = apps, voiceSmartApps = it.first, voiceShortcutResults = emptyList(), newlyInstalledAppPackage = it.second, voiceCalculatorResult = null, voiceCurrencyResult = null, voiceUnitResult = null, voiceTimeZoneResult = null) }
+        resetFilter { copy(voiceFilteredApps = apps, voiceSmartApps = it.first, voiceShortcutResults = emptyList(), voiceTargets = emptyList(), newlyInstalledAppPackage = it.second, voiceCalculatorResult = null, voiceCurrencyResult = null, voiceUnitResult = null, voiceTimeZoneResult = null) }
     }
     
     // Helper: Reset filter for a mode
@@ -1004,6 +1072,58 @@ class LauncherViewModel @Inject constructor(
         }
     }
 
+    private var targetLaunch: Deferred<Boolean>? = null
+
+    /**
+     * Opens what a magic word or gesture shows. True once it has opened, and the sheet can go; if
+     * it can't be opened the sheet has to stay, to show the [LauncherUiState.targetIssue]. Main thread.
+     */
+    suspend fun launchTarget(item: TriggerTarget): Boolean {
+        // A second tap while the first is still being looked into (a file on a slow provider)
+        if (targetLaunch?.isActive == true) return false
+        val launch = viewModelScope.async {
+            val problem = launchTargetRepository.launch(item.target)
+            if (problem != null) _uiState.update { it.copy(targetIssue = TargetIssue(item, problem)) }
+            problem == null
+        }
+        targetLaunch = launch
+        return try {
+            launch.await()
+        } catch (e: CancellationException) {
+            launch.cancel() // The search changed while a file was looked into: don't open it any more
+            throw e
+        }
+    }
+
+    fun dismissTargetIssue() {
+        _uiState.update { it.copy(targetIssue = null) }
+    }
+
+    /** Takes [item] off its magic word or gesture, which goes too once it has nothing left to show. */
+    fun removeTarget(item: TriggerTarget) {
+        val key = item.target.key
+        when (val trigger = item.trigger) {
+            is TriggerRef.Word -> preferencesRepository.setMagicWords(
+                preferencesRepository.getMagicWords().mapNotNull { word ->
+                    if (word.word != trigger.word) word
+                    else word.copy(targets = word.targets.filter { it.key != key }).takeIf { it.targets.isNotEmpty() }
+                }
+            )
+            is TriggerRef.Gesture -> preferencesRepository.setCustomGestures(
+                preferencesRepository.getCustomGestures().mapNotNull { gesture ->
+                    if (gesture.id != trigger.id) gesture
+                    else gesture.copy(targets = gesture.targets.filter { it.key != key }).takeIf { it.targets.isNotEmpty() }
+                }
+            )
+        }
+        loadApps()
+    }
+
+    /** Magic words or gestures were changed in their editor: re-runs an active search with them. */
+    fun onTriggersChanged() {
+        loadApps()
+    }
+
     /** Icon for a shortcut search result (cached in the repository). Null while unavailable. */
     suspend fun loadShortcutIcon(shortcut: ShortcutSearchItem): ShortcutIcon? =
         runCatching { shortcutSearchRepository.getIcon(shortcut) }.getOrNull()
@@ -1019,17 +1139,6 @@ class LauncherViewModel @Inject constructor(
                 handwritingShortcutResults = it.handwritingShortcutResults.filterNot { s -> s.identifier() == id }
             )
         }
-    }
-
-    /** Maps a magic word to an app shortcut so typing that word surfaces it in search. */
-    fun addShortcutAlias(word: String, shortcut: ShortcutSearchItem) {
-        val trimmed = word.trim()
-        if (trimmed.isEmpty()) return
-        val current = preferencesRepository.getShortcutSearchAliases().toMutableMap()
-        val ids = current[trimmed]?.toMutableSet() ?: mutableSetOf()
-        ids.add(shortcut.identifier())
-        current[trimmed] = ids
-        preferencesRepository.setShortcutSearchAliases(current)
     }
 
     fun hideApp(identifier: String, mode: LauncherMode, searchQuery: String = "") {
@@ -1225,53 +1334,6 @@ class LauncherViewModel @Inject constructor(
         return categoryNames().firstOrNull { it.equals(cleaned, ignoreCase = true) } ?: cleaned
     }
 
-    /** Makes [word] a magic word that shows [ids], replacing what it showed before. */
-    fun saveMagicWord(word: String, ids: Set<String>) {
-        preferencesRepository.setAppShortcuts(preferencesRepository.getAppShortcuts() + (word to ids))
-        loadApps() // re-runs an active search that already equals the word
-    }
-
-    /**
-     * The saved gesture too similar to [stroke] to be told apart from it in handwriting search,
-     * or null. Checked before saving a new one.
-     */
-    fun findConflictingGesture(stroke: InkStroke): CustomGesture? =
-        GestureRecognizer.findConflicting(listOf(stroke), preferencesRepository.getCustomGestures())
-
-    /** Saves [stroke] as a new gesture that shows [ids]. Null if the shape is unusable. */
-    fun addGesture(stroke: InkStroke, ids: Set<String>): BulkActionResult? {
-        val targets = installedAmong(ids)
-        if (targets.isEmpty()) return null
-        val template = GestureRecognizer.normalize(listOf(stroke))
-        if (template.size != GestureRecognizer.N) return null
-        val before = preferencesRepository.getCustomGestures()
-        val gesture = CustomGesture(
-            id = System.currentTimeMillis().toString(),
-            template = template,
-            previewStrokes = GestureRecognizer.normalizeStrokesForPreview(listOf(stroke)),
-            appIds = targets
-        )
-        preferencesRepository.setCustomGestures(before + gesture)
-        return BulkActionResult(quantityString(R.plurals.bulk_gesture_saved, targets.size)) {
-            preferencesRepository.setCustomGestures(before)
-        }
-    }
-
-    /** Adds [ids] to the saved gesture [gestureId] (drawing an existing gesture's shape again). */
-    fun addAppsToGesture(gestureId: String, ids: Set<String>): BulkActionResult? {
-        val targets = installedAmong(ids)
-        val before = preferencesRepository.getCustomGestures()
-        val existing = before.firstOrNull { it.id == gestureId } ?: return null
-        val added = targets - existing.appIds
-        if (added.isEmpty()) return null
-        preferencesRepository.setCustomGestures(
-            before.map { if (it.id == gestureId) it.copy(appIds = it.appIds + added) else it }
-        )
-        return BulkActionResult(quantityString(R.plurals.bulk_gesture_apps_added, added.size)) {
-            preferencesRepository.setCustomGestures(before)
-        }
-    }
-
     /** Loads the currently-hidden apps into state so they can be un-hidden. */
     fun getHiddenApps() {
         viewModelScope.launch {
@@ -1323,11 +1385,5 @@ class LauncherViewModel @Inject constructor(
 
     companion object {
         const val MAX_CATEGORY_NAME_LENGTH = 30
-
-        // Magic words are stored as "word:id,id|word:…", so a word can't contain these
-        private const val MAGIC_WORD_RESERVED = ":|,"
-
-        /** [input] without the characters a magic word can't hold (for the text field). */
-        fun sanitizeMagicWordInput(input: String): String = input.filterNot { it in MAGIC_WORD_RESERVED }
     }
 }

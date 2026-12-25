@@ -8,6 +8,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.LruCache
 import androidx.core.graphics.drawable.toBitmap
+import com.joyal.swyplauncher.domain.model.LaunchTarget
 import com.joyal.swyplauncher.domain.model.ShortcutIcon
 import com.joyal.swyplauncher.domain.model.ShortcutSearchItem
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
@@ -64,12 +65,13 @@ class ShortcutSearchRepositoryImpl @Inject constructor(
         val hiddenApps = if (preferencesRepository.isShowHiddenAppsInSearchEnabled()) emptySet()
         else preferencesRepository.getHiddenApps()
         val hiddenShortcuts = preferencesRepository.getHiddenShortcuts()
-        // Shortcut ids mapped to this exact search word via the long-press "set a shortcut"
-        val aliasedIds = preferencesRepository.getShortcutSearchAliases()
+        // Shortcuts this exact word is a magic word for
+        val aliasedIds = preferencesRepository.getMagicWords()
             .asSequence()
-            .filter { it.key.equals(trimmed, ignoreCase = true) }
-            .flatMap { it.value.asSequence() }
-            .toSet()
+            .filter { it.word.equals(trimmed, ignoreCase = true) }
+            .flatMap { it.targets.asSequence() }
+            .filterIsInstance<LaunchTarget.Shortcut>()
+            .mapTo(HashSet()) { it.id }
 
         fun matches(text: String?) =
             text != null && if (prefixMatch) text.startsWith(q) else text.contains(q)

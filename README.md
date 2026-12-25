@@ -33,7 +33,7 @@ Swyp Launcher is a modern Android assistant application that serves as a launche
 ### Smart Features
 
 - **Usage-Based Ranking**: Apps automatically ordered by frequency and recency
-- **App Shortcuts**: Quick access to specific apps by searching pre-defined terms
+- **Magic Words**: Type a word of your own to jump to apps, app shortcuts, links, settings screens, contacts (call, message, WhatsApp, Telegram) or files. No contacts permission needed
 - **Hidden Apps**: Hide certain apps from appearing in the main app list, and optionally still find them through search
 - **Icon Packs**: Apply any installed third-party icon pack, or pick a custom icon for individual apps from their long-press menu
 - **Customizable UI**: Adjust grid size, icon shapes, background blur and sort order (name, usage, category, or newest installed)
@@ -42,7 +42,7 @@ Swyp Launcher is a modern Android assistant application that serves as a launche
 - **Currency Conversion**: Convert from any currency to any at live rate. Popular crypto currencies are also supported
 - **Time Zone Conversion**: See the time of any country instantly (Search 'Chile time now', '14:58 in Japan' etc.)
 - **Unit Conversion**: Supports 18 types of unit conversion (length, area, speed...)
-- **Custom Gestures**: Set custom shapes or patterns and draw them to display required apps
+- **Custom Gestures**: Draw a shape of your own to open the same things
 - **App Shortcut Search**: Search within app shortcuts and run actions directly
 
 ### Privacy First

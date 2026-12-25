@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +67,7 @@ import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.ui.viewmodel.VoiceViewModel
 import com.joyal.swyplauncher.util.safeStartActivity
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun VoiceModeScreen(
@@ -210,6 +212,8 @@ fun VoiceModeScreen(
         }
     }
 
+    val launchScope = rememberCoroutineScope()
+
     // Auto-launch when the spoken text narrows to a single result (app or shortcut).
     // An exact name match always launches; a partial match launches too when the
     // auto-open-single-result preference is on (after a short grace period so ongoing
@@ -218,6 +222,7 @@ fun VoiceModeScreen(
     LaunchedEffect(
         launcherState.voiceFilteredApps,
         launcherState.voiceShortcutResults,
+        launcherState.voiceTargets,
         voiceState.transcription,
         voiceState.recognitionResult,
         autoOpenSingleResult
@@ -236,11 +241,15 @@ fun VoiceModeScreen(
         val filtered = launcherState.voiceFilteredApps
         val shortcuts = launcherState.voiceShortcutResults
 
-        // Only auto-launch when the total (apps + shortcuts) is exactly one result
-        if (filtered.size + shortcuts.size != 1) return@LaunchedEffect
+        val targets = launcherState.voiceTargets
 
-        val resultLabel = filtered.firstOrNull()?.label ?: shortcuts.first().label
-        val isExactMatch = normalizeForMatch(resultLabel) == normalizeForMatch(searchTerm)
+        // Only auto-launch when the total (apps + shortcuts + targets) is exactly one result
+        if (filtered.size + shortcuts.size + targets.size != 1) return@LaunchedEffect
+
+        // Null for a magic word's target: the word is what was said, not its name
+        val resultLabel = filtered.firstOrNull()?.label ?: shortcuts.firstOrNull()?.label
+        val isExactMatch = resultLabel != null &&
+            normalizeForMatch(resultLabel) == normalizeForMatch(searchTerm)
         // Exact name match always launches; a partial match only when the setting is on
         // (with a short grace period so continued speech can supersede it)
         if (!isExactMatch) {
@@ -250,11 +259,16 @@ fun VoiceModeScreen(
         }
         autoLaunched = true
         voiceViewModel.stopListening()
-        if (filtered.size == 1) {
-            val app = filtered.first()
-            launcherViewModel.launchApp(app.packageName, app.activityName)
-        } else {
-            launcherViewModel.launchShortcut(shortcuts.first())
+        when {
+            filtered.size == 1 ->
+                launcherViewModel.launchApp(filtered[0].packageName, filtered[0].activityName)
+            shortcuts.size == 1 -> launcherViewModel.launchShortcut(shortcuts[0])
+            else -> {
+                // Not in this effect: having stopped listening restarts it, which would cancel this.
+                // If it can't be opened, the sheet stays to show why.
+                launchScope.launch { if (launcherViewModel.launchTarget(targets[0])) onDismiss() }
+                return@LaunchedEffect
+            }
         }
         onDismiss()
     }
@@ -457,7 +471,8 @@ fun VoiceModeScreen(
                         currencyMode = LauncherViewModel.CurrencyMode.VOICE,
                         onAddShortcut = onAddShortcut,
                         onDismiss = onDismiss,
-                        shortcutResults = launcherState.voiceShortcutResults
+                        shortcutResults = launcherState.voiceShortcutResults,
+                        targets = launcherState.voiceTargets
                     )
                 }
             }

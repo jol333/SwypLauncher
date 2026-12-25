@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.ui.theme.BentoColors
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 
 @Composable
@@ -193,6 +194,8 @@ fun LaunchModesCardContent(count: Int) {
 @Composable
 fun AppShortcutsCard(
     count: Int,
+    // How many hold something that can't be opened any more
+    toFix: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     offsetX: Float = 0f
@@ -249,8 +252,9 @@ fun AppShortcutsCard(
             )
             
             Text(
-                text = if (count == 1) stringResource(R.string.active_shortcut_singular) else stringResource(R.string.active_shortcuts_plural),
-                color = BentoColors.TextSecondary,
+                text = if (toFix > 0) pluralStringResource(R.plurals.count_need_a_fix, toFix, toFix)
+                else if (count == 1) stringResource(R.string.active_shortcut_singular) else stringResource(R.string.active_shortcuts_plural),
+                color = if (toFix > 0) BentoColors.Attention else BentoColors.TextSecondary,
                 style = BentoTypography.bodyMedium
             )
         }
@@ -260,6 +264,8 @@ fun AppShortcutsCard(
 @Composable
 fun CustomGesturesCard(
     count: Int,
+    // How many hold something that can't be opened any more
+    toFix: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     offsetX: Float = 0f
@@ -307,9 +313,10 @@ fun CustomGesturesCard(
                 style = BentoTypography.displayLarge
             )
             Text(
-                text = if (count == 1) stringResource(R.string.active_gesture_singular)
+                text = if (toFix > 0) pluralStringResource(R.plurals.count_need_a_fix, toFix, toFix)
+                else if (count == 1) stringResource(R.string.active_gesture_singular)
                 else stringResource(R.string.active_gesture_plural),
-                color = BentoColors.TextSecondary,
+                color = if (toFix > 0) BentoColors.Attention else BentoColors.TextSecondary,
                 style = BentoTypography.bodyMedium
             )
         }

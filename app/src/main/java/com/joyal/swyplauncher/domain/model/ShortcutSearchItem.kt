@@ -13,7 +13,7 @@ data class ShortcutSearchItem(
     val label: String,
     val appLabel: String
 ) {
-    /** Stable key used for hidden-shortcut and search-alias storage. */
+    /** Stable key used for hidden shortcuts, magic words and gestures. */
     fun identifier(): String = "$packageName/$id"
 }
 

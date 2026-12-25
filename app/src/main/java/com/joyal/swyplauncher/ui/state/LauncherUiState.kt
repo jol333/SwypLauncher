@@ -2,6 +2,8 @@ package com.joyal.swyplauncher.ui.state
 
 import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.domain.model.ShortcutSearchItem
+import com.joyal.swyplauncher.domain.model.TargetProblem
+import com.joyal.swyplauncher.ui.model.TriggerTarget
 
 data class LauncherUiState(
     val apps: List<AppInfo> = emptyList(),
@@ -42,12 +44,20 @@ data class LauncherUiState(
     val handwritingShortcutResults: List<ShortcutSearchItem> = emptyList(),
     val keyboardShortcutResults: List<ShortcutSearchItem> = emptyList(),
     val voiceShortcutResults: List<ShortcutSearchItem> = emptyList(),
+    // Links, settings screens, contacts and files of the magic word typed or the gesture drawn
+    val handwritingTargets: List<TriggerTarget> = emptyList(),
+    val keyboardTargets: List<TriggerTarget> = emptyList(),
+    val voiceTargets: List<TriggerTarget> = emptyList(),
+    // Set when one of them couldn't be opened, until the user has dealt with it
+    val targetIssue: TargetIssue? = null,
     // True while handwriting shows a custom gesture's results. A matched gesture with nothing
     // to show (its apps hidden or uninstalled) falls back to a text search and leaves this false.
     val handwritingGestureMatched: Boolean = false,
     // Tooltip visibility
     val showHideAppTooltip: Boolean = false
 )
+
+data class TargetIssue(val item: TriggerTarget, val problem: TargetProblem)
 
 // Time-zone conversion display state. Holds both the render-ready rows and the
 // refs/instant needed to recompute after an edit, country switch or swap.

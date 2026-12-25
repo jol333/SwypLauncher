@@ -18,6 +18,9 @@ object BentoColors {
     val AccentGreenDark = Color(0xFF009966)
     val AccentGreenTeal = Color(0xFF00BBA7)
     
+    // Something that needs fixing; red is for deleting
+    val Attention = Color(0xFFFFB900)
+
     // Orange/Yellow for donate section
     val DonateYellow = Color(0xFFFEDE00)
     val DonateOrange = Color(0xFFFF6900)

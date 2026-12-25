@@ -61,11 +61,6 @@ interface PreferencesRepository {
     fun addHiddenShortcut(identifier: String)
     fun removeHiddenShortcut(identifier: String)
 
-    // Search aliases (magic word -> set of "packageName/shortcutId") for app shortcuts,
-    // set only from the assistant long-press menu.
-    fun getShortcutSearchAliases(): Map<String, Set<String>>
-    fun setShortcutSearchAliases(aliases: Map<String, Set<String>>)
-
     fun getEnabledModes(): List<LauncherMode>
     fun setEnabledModes(modes: List<LauncherMode>)
     
@@ -81,8 +76,9 @@ interface PreferencesRepository {
     fun getBlurLevel(): Int
     fun setBlurLevel(level: Int)
     
-    fun getAppShortcuts(): Map<String, Set<String>>
-    fun setAppShortcuts(shortcuts: Map<String, Set<String>>)
+    // Words that show the apps, links, settings screens… chosen for them, in the order made
+    fun getMagicWords(): List<com.joyal.swyplauncher.domain.model.MagicWord>
+    fun setMagicWords(words: List<com.joyal.swyplauncher.domain.model.MagicWord>)
 
     fun getCustomGestures(): List<com.joyal.swyplauncher.domain.model.CustomGesture>
     fun setCustomGestures(gestures: List<com.joyal.swyplauncher.domain.model.CustomGesture>)

@@ -3,9 +3,9 @@ package com.joyal.swyplauncher.ui
 import android.content.Intent
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.RoundedCorner
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
@@ -69,6 +69,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -114,13 +115,16 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.toPath
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.joyal.swyplauncher.R
+import com.joyal.swyplauncher.domain.model.LaunchTarget
 import com.joyal.swyplauncher.domain.model.LauncherMode
+import com.joyal.swyplauncher.domain.model.TriggerRef
 import com.joyal.swyplauncher.ui.screens.HandwritingModeScreen
 import com.joyal.swyplauncher.ui.screens.IndexModeScreen
 import com.joyal.swyplauncher.ui.screens.KeyboardModeScreen
 import com.joyal.swyplauncher.ui.screens.VoiceModeScreen
-import com.joyal.swyplauncher.domain.usecase.GetInstalledAppsUseCase
 import com.joyal.swyplauncher.ui.components.AppIconPicker
 import com.joyal.swyplauncher.ui.components.AppSelectionState
 import com.joyal.swyplauncher.ui.components.ContextMenuStage
@@ -131,7 +135,15 @@ import com.joyal.swyplauncher.ui.components.glassBackdropSource
 import com.joyal.swyplauncher.ui.components.rememberGlassBackdrop
 import com.joyal.swyplauncher.ui.components.LocalAppIconPicker
 import com.joyal.swyplauncher.ui.components.rememberAppIconPicker
+import com.joyal.swyplauncher.ui.targets.LocalNewMagicWord
+import com.joyal.swyplauncher.ui.targets.LocalTargetLoader
+import com.joyal.swyplauncher.ui.targets.LocalTriggerEditor
+import com.joyal.swyplauncher.ui.targets.TargetLoader
+import com.joyal.swyplauncher.ui.targets.TargetProblemSheet
 import com.joyal.swyplauncher.ui.theme.SwypLauncherTheme
+import com.joyal.swyplauncher.ui.triggers.TriggerEditorRequest
+import com.joyal.swyplauncher.ui.triggers.TriggerKind
+import com.joyal.swyplauncher.ui.triggers.TriggersActivity
 import com.joyal.swyplauncher.ui.util.rememberSystemBlurSupported
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.ui.viewmodel.ModeViewModel
@@ -155,7 +167,7 @@ class AssistActivity : AppCompatActivity() {
     lateinit var preferencesRepository: com.joyal.swyplauncher.domain.repository.PreferencesRepository
 
     @Inject
-    lateinit var getInstalledAppsUseCase: com.joyal.swyplauncher.domain.usecase.GetInstalledAppsUseCase
+    lateinit var launchTargetRepository: com.joyal.swyplauncher.domain.repository.LaunchTargetRepository
 
     @Inject
     lateinit var shortcutSearchRepository: com.joyal.swyplauncher.domain.repository.ShortcutSearchRepository
@@ -207,7 +219,42 @@ class AssistActivity : AppCompatActivity() {
                 val appSelection = remember { AppSelectionState() }
                 // The scrim and glass of the long-press menus, drawn by the screen under them
                 val menuStage = remember { ContextMenuStage() }
+                val targetLoader = remember { TargetLoader(launchTargetRepository, shortcutSearchRepository) }
+                // The magic word and gesture editor is an activity of its own over this one: it
+                // opens system pickers, and this activity finishes as soon as one covers it
+                var editsBefore by rememberSaveable { mutableIntStateOf(launchTargetRepository.triggerEdits) }
+                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                    val edits = launchTargetRepository.triggerEdits
+                    if (edits != editsBefore) {
+                        editsBefore = edits
+                        appSelection.exit()
+                        prewarmLauncherViewModel.onTriggersChanged()
+                    }
+                }
+                val openTriggerEditor = remember {
+                    var openedAt = 0L
+                    { kind: TriggerKind, request: TriggerEditorRequest ->
+                        // A double tap would open two, one hidden behind the other
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - openedAt > 1_000) {
+                            openedAt = now
+                            startActivity(TriggersActivity.editorIntent(this, kind, request))
+                        }
+                    }
+                }
+                val editTrigger = remember(openTriggerEditor) {
+                    { trigger: TriggerRef, changeKey: String? ->
+                        val kind = if (trigger is TriggerRef.Word) TriggerKind.WORD else TriggerKind.GESTURE
+                        openTriggerEditor(kind, TriggerEditorRequest.Edit(trigger, changeKey))
+                    }
+                }
+                val newMagicWord = remember(openTriggerEditor) {
+                    { target: LaunchTarget -> openTriggerEditor(TriggerKind.WORD, TriggerEditorRequest.New(listOf(target))) }
+                }
                 CompositionLocalProvider(
+                    LocalTargetLoader provides targetLoader,
+                    LocalNewMagicWord provides newMagicWord,
+                    LocalTriggerEditor provides editTrigger,
                     LocalAppIconPicker provides iconPicker,
                     LocalAppSelection provides appSelection,
                     LocalContextMenuStage provides menuStage
@@ -216,8 +263,7 @@ class AssistActivity : AppCompatActivity() {
                         onDismiss = ::finish,
                         activity = this,
                         preferencesRepository = preferencesRepository,
-                        getInstalledAppsUseCase = getInstalledAppsUseCase,
-                        shortcutSearchRepository = shortcutSearchRepository,
+                        onNewTrigger = openTriggerEditor,
                         iconPackRepository = iconPackRepository,
                         iconPicker = iconPicker,
                         appSelection = appSelection,
@@ -272,8 +318,8 @@ fun AssistantScreen(
     onDismiss: () -> Unit,
     activity: AppCompatActivity,
     preferencesRepository: com.joyal.swyplauncher.domain.repository.PreferencesRepository,
-    getInstalledAppsUseCase: com.joyal.swyplauncher.domain.usecase.GetInstalledAppsUseCase,
-    shortcutSearchRepository: com.joyal.swyplauncher.domain.repository.ShortcutSearchRepository,
+    // Opens the magic word or gesture editor for apps
+    onNewTrigger: (TriggerKind, TriggerEditorRequest.New) -> Unit,
     iconPackRepository: com.joyal.swyplauncher.domain.repository.IconPackRepository,
     iconPicker: AppIconPicker,
     appSelection: AppSelectionState,
@@ -296,11 +342,10 @@ fun AssistantScreen(
     val motionScheme = remember { MotionScheme.expressive() }
     val resources = LocalResources.current
 
-    // The apps the magic word editor is open for: one from its long-press menu, or the selection.
-    // Null when it's closed.
-    var shortcutEditorApps by remember { mutableStateOf<Set<String>?>(null) }
-    // Set by an app's "Gesture" long-press action (handwriting mode)
-    var gestureAppId by remember { mutableStateOf<String?>(null) }
+    // For an app's long-press menu, or the selection
+    val newFor = { ids: Set<String> -> TriggerEditorRequest.New(ids.map { LaunchTarget.App(it) }) }
+    val onMagicWord = { ids: Set<String> -> onNewTrigger(TriggerKind.WORD, newFor(ids)) }
+    val onGesture = { ids: Set<String> -> onNewTrigger(TriggerKind.GESTURE, newFor(ids)) }
 
     // Set initial mode if provided (from app shortcut)
     LaunchedEffect(initialMode) {
@@ -804,8 +849,8 @@ fun AssistantScreen(
                                             LauncherMode.HANDWRITING -> HandwritingModeScreen(
                                                 onDismiss = { handleDismiss(true) },
                                                 launcherViewModel = launcherViewModel,
-                                                onAddShortcut = { shortcutEditorApps = setOf(it) },
-                                                onAddGesture = { gestureAppId = it }
+                                                onAddShortcut = { onMagicWord(setOf(it)) },
+                                                onAddGesture = { onGesture(setOf(it)) }
                                             )
 
                                             LauncherMode.INDEX -> IndexModeScreen(
@@ -813,7 +858,7 @@ fun AssistantScreen(
                                                 launcherViewModel = launcherViewModel,
                                                 isBlurEnabled = blurEnabled,
                                                 letterSwipeEnabled = modes.size == 1,
-                                                onAddShortcut = { shortcutEditorApps = setOf(it) }
+                                                onAddShortcut = { onMagicWord(setOf(it)) }
                                             )
 
                                             LauncherMode.KEYBOARD -> KeyboardModeScreen(
@@ -822,14 +867,14 @@ fun AssistantScreen(
                                                 isActive = page == pagerState.currentPage,
                                                 isInitialMode = mode == initialMode,
                                                 isBlurEnabled = blurEnabled,
-                                                onAddShortcut = { shortcutEditorApps = setOf(it) }
+                                                onAddShortcut = { onMagicWord(setOf(it)) }
                                             )
 
                                             LauncherMode.VOICE -> VoiceModeScreen(
                                                 onDismiss = { handleDismiss(true) },
                                                 launcherViewModel = launcherViewModel,
                                                 isActive = page == pagerState.currentPage,
-                                                onAddShortcut = { shortcutEditorApps = setOf(it) }
+                                                onAddShortcut = { onMagicWord(setOf(it)) }
                                             )
                                         }
                                     }
@@ -865,8 +910,8 @@ fun AssistantScreen(
                                             LauncherMode.HANDWRITING -> HandwritingModeScreen(
                                                 onDismiss = { handleDismiss(true) },
                                                 launcherViewModel = launcherViewModel,
-                                                onAddShortcut = { shortcutEditorApps = setOf(it) },
-                                                onAddGesture = { gestureAppId = it }
+                                                onAddShortcut = { onMagicWord(setOf(it)) },
+                                                onAddGesture = { onGesture(setOf(it)) }
                                             )
 
                                             LauncherMode.INDEX -> IndexModeScreen(
@@ -874,7 +919,7 @@ fun AssistantScreen(
                                                 launcherViewModel = launcherViewModel,
                                                 isBlurEnabled = blurEnabled,
                                                 letterSwipeEnabled = modes.size == 1,
-                                                onAddShortcut = { shortcutEditorApps = setOf(it) }
+                                                onAddShortcut = { onMagicWord(setOf(it)) }
                                             )
 
                                             LauncherMode.KEYBOARD -> KeyboardModeScreen(
@@ -883,14 +928,14 @@ fun AssistantScreen(
                                                 isActive = page == pagerState.currentPage,
                                                 isInitialMode = mode == initialMode,
                                                 isBlurEnabled = blurEnabled,
-                                                onAddShortcut = { shortcutEditorApps = setOf(it) }
+                                                onAddShortcut = { onMagicWord(setOf(it)) }
                                             )
 
                                             LauncherMode.VOICE -> VoiceModeScreen(
                                                 onDismiss = { handleDismiss(true) },
                                                 launcherViewModel = launcherViewModel,
                                                 isActive = page == pagerState.currentPage,
-                                                onAddShortcut = { shortcutEditorApps = setOf(it) }
+                                                onAddShortcut = { onMagicWord(setOf(it)) }
                                             )
                                         }
                                     }
@@ -919,16 +964,15 @@ fun AssistantScreen(
                                 }
                             }
 
-                            // Multi-select action bar, Undo pill and the actions' dialogs
+                            // Multi-select action bar, Undo pill and category dialog
                             com.joyal.swyplauncher.ui.screens.AppSelectionHost(
                                 selection = appSelection,
                                 launcherViewModel = launcherViewModel,
                                 selectedMode = selectedMode,
                                 isBlurEnabled = blurEnabled,
                                 backdrop = selectionBackdrop,
-                                gestureAppId = gestureAppId,
-                                onGestureAppHandled = { gestureAppId = null },
-                                onMagicWord = { shortcutEditorApps = it },
+                                onMagicWord = onMagicWord,
+                                onGesture = onGesture,
                                 modifier = Modifier.align(Alignment.BottomCenter)
                             )
 
@@ -962,22 +1006,21 @@ fun AssistantScreen(
             }
         }
 
-        shortcutEditorApps?.let { editorApps ->
-            // Back closes the editor, not what is under it (the selection, a search)
-            BackHandler { shortcutEditorApps = null }
-            com.joyal.swyplauncher.ui.components.ShortcutEditorScreen(
-                initialShortcut = "",
-                initialSelectedApps = editorApps,
-                existingShortcutNames = remember { preferencesRepository.getAppShortcuts().keys },
-                preferencesRepository = preferencesRepository,
-                getInstalledAppsUseCase = getInstalledAppsUseCase,
-                shortcutSearchRepository = shortcutSearchRepository,
-                onSave = { name, apps ->
-                    launcherViewModel.saveMagicWord(name, apps)
-                    appSelection.exit()
-                    shortcutEditorApps = null
-                },
-                onCancel = { shortcutEditorApps = null }
+        // Something a magic word or gesture shows couldn't be opened: what happened, and the fix
+        val targetIssue by remember(launcherViewModel) {
+            launcherViewModel.uiState.map { it.targetIssue }.distinctUntilChanged()
+        }.collectAsState(initial = null)
+        targetIssue?.let { issue ->
+            val iconCornerRadius by launcherViewModel.cornerRadius.collectAsState()
+            val editTrigger = LocalTriggerEditor.current
+            TargetProblemSheet(
+                target = issue.item.target,
+                problem = issue.problem,
+                cornerRadiusPercent = iconCornerRadius,
+                onChange = { editTrigger?.invoke(issue.item.trigger, issue.item.target.key) },
+                onRetry = { scope.launch { if (launcherViewModel.launchTarget(issue.item)) onDismiss() } },
+                onRemove = { launcherViewModel.removeTarget(issue.item) },
+                onDismiss = launcherViewModel::dismissTargetIssue
             )
         }
 
