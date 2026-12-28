@@ -1,6 +1,6 @@
 # Privacy Policy for Swyp Launcher
 
-**Last Updated**: December 23, 2025
+**Last Updated**: December 28, 2026
 
 ## Overview
 
@@ -10,7 +10,7 @@ Swyp Launcher ("the App") is committed to protecting your privacy. This privacy 
 
 **We do not collect, store, transmit, or share any personal data.**
 
-Swyp Launcher is designed with privacy as a core principle. The app operates entirely offline on your device, and no information ever leaves your device.
+Swyp Launcher is designed with privacy as a core principle. The app does its work on your device and sends us nothing. The only copy of your settings that can leave your device is the one Android's own backup makes for you (see [Android Backup](#android-backup)).
 
 ## Data Collection
 
@@ -28,14 +28,23 @@ Swyp Launcher is designed with privacy as a core principle. The app operates ent
 
 ### What Stays on Your Device
 
-The following information is stored locally on your device and never transmitted:
+The following information is stored locally on your device and never sent to us:
 
 - **App Preferences**: Your settings (grid size, theme, default mode, etc.)
 - **Hidden Apps List**: Apps you've chosen to hide from the launcher
+- **Magic Words and Gestures**: What you chose for them to open, including links, file names, and the name and number of contacts you picked
 - **Usage Statistics**: App launch frequency for smart ordering (accessed via Android's UsageStatsManager API)
 - **ML Models**: Downloaded handwriting recognition models (stored in app cache)
 
-All this data remains on your device and is deleted when you uninstall the app.
+This data is deleted from your device when you uninstall the app.
+
+### Android Backup
+
+If backup is turned on in your phone's settings, Android includes Swyp Launcher's settings in it, so that they come back when you reinstall the app or move to a new phone. This covers your preferences, hidden apps list, magic words and gestures. It does not include usage statistics or ML models.
+
+- The backup is made by Android and kept in your own account with your phone's backup provider (usually Google). We have no access to it.
+- With Google's backup, it is also encrypted with your screen lock (PIN, pattern or password) if you have one.
+- To leave it out, turn off backup, or backup for Swyp Launcher, in your phone's settings. Where no backup service is available, nothing is copied.
 
 ## Permissions Explained
 
@@ -69,7 +78,7 @@ ML Kit processes all data **on-device**. Recognition models are downloaded to yo
 
 ### No Other Third Parties
 
-The app does not integrate with:
+Apart from the currency rate services listed under [Internet Access](#internet-access), the app does not integrate with:
 - Analytics services (Google Analytics, Firebase Analytics, etc.)
 - Crash reporting services
 - Advertising networks
@@ -78,18 +87,19 @@ The app does not integrate with:
 
 ## Internet Access
 
-**The app does not require internet access** for core functionality. The only network activity is:
+**The app does not require internet access** for core functionality. The only network activity by the app itself is:
 
-- **One-time ML model download**: When you first use handwriting mode, the recognition model is downloaded from Google's servers. After the initial model download, the app functions completely offline.
+- **One-time ML model download**: When you first use handwriting mode, the recognition model is downloaded from Google's servers.
+- **Currency rates**: Currency conversion fetches the latest rates from fxratesapi.com or open.er-api.com. Only the public list of rates is requested; what you type is not sent.
 
 ## Data Security
 
-Since no data is collected or transmitted:
+Since no data is collected by us:
 - There are no servers to breach
 - There are no databases to hack
 - There are no accounts to compromise
 
-Your data stays on your device, protected by Android's security model and your device's lock screen.
+Your data is protected by Android's security model and your device's lock screen.
 
 ## Changes to This Policy
 
@@ -99,7 +109,7 @@ If we ever change our privacy practices, we will update this policy and the "Las
 
 Swyp Launcher is open source. You can review the entire codebase to verify our privacy claims:
 
-[GitHub Repository URL]
+https://github.com/jol333/SwypLauncher
 
 ## Your Rights
 
@@ -109,17 +119,17 @@ Since we don't collect any data:
 - There is no data to export
 - There is no data to correct
 
-Simply uninstalling the app removes all local data from your device.
+Simply uninstalling the app removes all local data from your device. A copy in your Android backup can be deleted in your backup provider's settings.
 
 ## Contact
 
 If you have questions about this privacy policy, please:
-- Open an issue on GitHub: [GitHub Issues URL]
+- Open an issue on GitHub: https://github.com/jol333/SwypLauncher/issues
 
 ## Summary
 
 **Swyp Launcher is a privacy-respecting app that:**
-- ✅ Operates completely offline
+- ✅ Uses the internet only for the handwriting model and currency rates
 - ✅ Processes all data on your device
 - ✅ Never transmits personal information
 - ✅ Never tracks your behavior

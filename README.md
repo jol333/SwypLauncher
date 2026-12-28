@@ -5,7 +5,7 @@
 </p>
 
 An Android digital assistant that can be used as an app launcher!
-Swyp Launcher is a modern Android assistant application that serves as a launcher to launch apps quickly. The app provides four distinct interaction modes (handwriting, index, keyboard, and voice) optimized for single-handed operation. All UI elements are positioned in the bottom half of the screen for easy thumb access. It's completely free and all four modes run locally without any internet connection.
+Swyp Launcher is a modern Android assistant application that serves as a launcher to launch apps quickly. The app provides four distinct interaction modes (handwriting, index, keyboard, and voice) optimized for single-handed operation. All UI elements are positioned in the bottom half of the screen for easy thumb access. It's completely free, with no ads or tracking.
 
 
 
@@ -43,13 +43,15 @@ Swyp Launcher is a modern Android assistant application that serves as a launche
 - **Time Zone Conversion**: See the time of any country instantly (Search 'Chile time now', '14:58 in Japan' etc.)
 - **Unit Conversion**: Supports 18 types of unit conversion (length, area, speed...)
 - **Custom Gestures**: Draw a shape of your own to open the same things
+- **Multi-Select**: Hide, categorize, or assign a magic word or gesture to several apps at once
+- **Backup**: Settings, magic words and gestures are part of Android's own backup and come back on a new phone
 - **App Shortcut Search**: Search within app shortcuts and run actions directly
 
 ### Privacy First
 
-- **100% Offline**: All processing happens on-device
+- **On-Device**: Apps, handwriting and searches are processed on your phone
 - **No Tracking**: Zero data collection or analytics
-- **No Network**: No internet permissions required for core functionality
+- **Minimal Network**: Internet is only used to download the handwriting model once and to fetch currency rates
 - **Open Source**: Fully transparent codebase
 
 ## Requirements
@@ -65,7 +67,7 @@ Swyp Launcher is a modern Android assistant application that serves as a launche
 1. Download the latest APK from [Releases](https://github.com/jol333/swyplauncher/releases)
 2. Enable "Install from Unknown Sources" in your device settings
 3. Install the APK
-4. Follow the setup wizard
+4. Open the app and follow the welcome
 
 ### From Source
 
@@ -80,7 +82,7 @@ cd swyplauncher
 ./gradlew assembleDebug installDebug
 ```
 
-3. Launch the app and follow the setup wizard to:
+3. Launch the app and follow the welcome, then:
    - Set Swyp Launcher as your default digital assistant
    - Grant usage stats permission for smart app ordering
    - Configure your preferences
@@ -91,7 +93,7 @@ cd swyplauncher
 
 - **Gesture**: Swipe diagonally from the bottom corners of your screen
 - **Power Button**: Long-press the power button
-- **App Icon**: Long-press the app icon and select an interaction mode directly
+- **App Icon**: Long-press the app icon and select an interaction mode, or turn on "Launch directly from app icon" to open it with a tap
 - **Mode Shortcut**: Add a shortcut to your homescreen & launch from there
 - **Home-Screen Widget**: Add the Swyp Launcher widget and tap the search bar or a mode button
 - **Quick Settings Tile**: Add a quick setting tile to your control center & launch from there
@@ -140,7 +142,7 @@ This project is licensed under the Apache License, Version 2.0 - see the [LICENS
 
 See [PRIVACY_POLICY](PRIVACY_POLICY.md) for our complete privacy policy.
 
-**TL;DR**: We don't collect, store, or transmit any user data. Everything runs offline on your device.
+**TL;DR**: We don't collect any user data. Your settings stay on your device, except for a copy in Android's own backup if you have it turned on.
 
 ## Support
 

@@ -104,7 +104,8 @@ app/src/main/java/com/joyal/swyplauncher/
 ├── domain/        # Business logic, use cases, models
 ├── service/       # Android services
 ├── ui/            # Compose UI, ViewModels, screens
-└── util/          # Utilities
+├── util/          # Utilities
+└── widget/        # Home-screen widget
 ```
 
 
@@ -149,7 +150,7 @@ app/src/main/java/com/joyal/swyplauncher/
 All contributions MUST maintain the app's privacy guarantees:
 - ✅ No data collection or tracking
 - ✅ All processing on-device
-- ✅ No network requests (except ML model downloads)
+- ✅ No network requests (except ML model downloads and currency rates)
 - ✅ No third-party analytics or ads
 - ❌ Do NOT add any telemetry or analytics
 - ❌ Do NOT add network dependencies

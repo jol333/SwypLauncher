@@ -2,15 +2,29 @@
 
 All notable changes to Swyp Launcher will be documented in this file.
 
-## [Unreleased]
+## [1.8.0] - 2026-12-28
 
 ### Added
+- Welcome for new users: a short story that shows what Swyp does, then helps set up a way to open it. Can be replayed from "Ways to open"
+- Magic words and custom gestures can now also open links, settings screens, contacts (call, message, WhatsApp, Telegram) and files, with no contacts permission
+- When something a magic word or gesture opens is no longer available, Swyp says why and offers a fix
+- Multi-select: pick several apps to hide, move to a category, or give a magic word or gesture, with Undo for hiding and moving
+- "All Apps" header with a quick sort menu
+- "Gesture" in an app's long-press menu in handwriting mode
 - "Launch directly from app icon" option under Ways to open: tapping the Swyp icon opens the launcher instead of settings (off by default)
 - "Don't ask again" on the "Set as default assistant" prompt
+- Settings, hidden apps, magic words and gestures are included in Android's own backup, and come back when you reinstall or move to a new phone
 
 ### Changed
+- Redesigned long-press menu, with frosted glass when background blur is on
+- One full-screen editor for magic words and gestures
 - "Ways to open" pop-up redesigned as illustrated tiles that show which ways are already set up, now including the widget and the shortcut
+- With "Load entire app list on open" off, handwriting and voice modes use the whole space
 - "Launch now" in settings is now "Try it now"
+
+### Fixed
+- ANRs (app not responding) on low-end phones while the app starts or the widget updates
+- Dismissing the keyboard no longer expands the sheet to full screen
 
 ---
 
@@ -163,17 +177,11 @@ All notable changes to Swyp Launcher will be documented in this file.
 ## Future Releases
 
 ### Planned Features
-- Widget support for quick app access
-- Custom gesture shortcuts
-- App categories and folders
-- Backup and restore settings
 - Additional ML model languages
 - Tablet-optimized layouts
 
 ### Under Consideration
-- Custom icon packs support
 - App usage statistics dashboard
-- Quick settings integration
 - Accessibility improvements
 
 ---

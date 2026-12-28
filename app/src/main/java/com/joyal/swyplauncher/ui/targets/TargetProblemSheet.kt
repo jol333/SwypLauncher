@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.SettingsActivity
 import com.joyal.swyplauncher.domain.model.LaunchTarget
@@ -70,7 +71,7 @@ fun Context.runFix(target: LaunchTarget, problem: TargetProblem, onChange: () ->
         TargetFix.APP_INFO -> problem.packageName?.let { open(appDetailsIntent(it)) }
         TargetFix.APP_SETTINGS -> open(Intent(this, SettingsActivity::class.java))
         TargetFix.ABOUT_PHONE -> open(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))
-        TargetFix.FIND_BROWSER -> open(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://search?q=browser&c=apps")))
+        TargetFix.FIND_BROWSER -> open(Intent(Intent.ACTION_VIEW, "market://search?q=browser&c=apps".toUri()))
         TargetFix.FIND_VIEWER -> {
             val type = (target as? LaunchTarget.File)?.extension.orEmpty().lowercase()
             open(playStoreSearchIntent("$type viewer".trim()))

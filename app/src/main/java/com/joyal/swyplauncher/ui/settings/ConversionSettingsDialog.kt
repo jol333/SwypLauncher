@@ -39,9 +39,6 @@ val ALL_CONVERSION_CATEGORIES: List<String> = buildList {
     addAll(UnitData.Category.entries.map { it.name })
 }
 
-/** Total number of conversion categories (Currency + all UnitData categories). */
-val TOTAL_CONVERSION_CATEGORIES = ALL_CONVERSION_CATEGORIES.size
-
 /**
  * Returns the string resource ID for a conversion category key.
  */
