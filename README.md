@@ -7,19 +7,17 @@
 An Android digital assistant that can be used as an app launcher!
 Swyp Launcher is a modern Android assistant application that serves as a launcher to launch apps quickly. The app provides four distinct interaction modes (handwriting, index, keyboard, and voice) optimized for single-handed operation. All UI elements are positioned in the bottom half of the screen for easy thumb access. It's completely free, with no ads or tracking.
 
-
-
-<table border="0">
-  <tr border="0">
-    <td border="0"><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" target="_blank"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="360" alt="Screenshot 1"/></a></td>
-    <td border="0"><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" target="_blank"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="360" alt="Screenshot 2"/></a></td>
-    <td border="0"><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" target="_blank"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="360" alt="Screenshot 3"/></a></td>
-    <td border="0"><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" target="_blank"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="360" alt="Screenshot 4"/></a></td>
-    <td border="0"><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/5.jpg" target="_blank"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.jpg" width="360" alt="Screenshot 5"/></a></td>
-    <td border="0"><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg" target="_blank"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg" width="360" alt="Screenshot 6"/></a></td>
-    <td border="0"><a href="fastlane/metadata/android/en-US/images/phoneScreenshots/7.jpg" target="_blank"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.jpg" width="360" alt="Screenshot 7"/></a></td>
-  </tr>
-</table>
+<p align="center">
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="23.5%" alt="Swyp, a digital assistant: draw, type or do the math"/></a>
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="23.5%" alt="Swipe in from a bottom corner, or hold the power button"/></a>
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="23.5%" alt="Draw a letter, a word, or a shape of your own"/></a>
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="23.5%" alt="Say “Open WhatsApp” and it opens"/></a>
+  <br/>
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="23.5%" alt="Do the math: write 12x8 by hand and Swyp solves it"/></a>
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="23.5%" alt="Solve sums, money, units and time zones without leaving the chat"/></a>
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/7.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.png" width="23.5%" alt="Spell: invent a magic word and decide what it opens"/></a>
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="23.5%" alt="Tweak the grid, icon shape, icons and order"/></a>
+</p>
 
 ## Features
 
@@ -33,7 +31,8 @@ Swyp Launcher is a modern Android assistant application that serves as a launche
 ### Smart Features
 
 - **Usage-Based Ranking**: Apps automatically ordered by frequency and recency
-- **Magic Words**: Type a word of your own to jump to apps, app shortcuts, links, settings screens, contacts (call, message, WhatsApp, Telegram) or files. No contacts permission needed
+- **Magic Words**: Type a word of your own to jump to apps, app shortcuts, links, settings screens, contacts (call, message, WhatsApp, Telegram) or files.
+- **Custom Gestures**: Draw a shape of your own to open the same things
 - **Hidden Apps**: Hide certain apps from appearing in the main app list, and optionally still find them through search
 - **Icon Packs**: Apply any installed third-party icon pack, or pick a custom icon for individual apps from their long-press menu
 - **Customizable UI**: Adjust grid size, icon shapes, background blur and sort order (name, usage, category, or newest installed)
@@ -42,7 +41,6 @@ Swyp Launcher is a modern Android assistant application that serves as a launche
 - **Currency Conversion**: Convert from any currency to any at live rate. Popular crypto currencies are also supported
 - **Time Zone Conversion**: See the time of any country instantly (Search 'Chile time now', '14:58 in Japan' etc.)
 - **Unit Conversion**: Supports 18 types of unit conversion (length, area, speed...)
-- **Custom Gestures**: Draw a shape of your own to open the same things
 - **Multi-Select**: Hide, categorize, or assign a magic word or gesture to several apps at once
 - **Backup**: Settings, magic words and gestures are part of Android's own backup and come back on a new phone
 - **App Shortcut Search**: Search within app shortcuts and run actions directly
