@@ -8,6 +8,13 @@
         <item name="android:windowLightStatusBar">true</item>
     </style>
     
+    <!-- Starts on the colour the story opens with -->
+    <style name="Theme.SwypLauncher.Welcome" parent="Theme.SwypLauncher">
+        <item name="android:windowBackground">@color/welcome_green</item>
+        <item name="android:windowSplashScreenBackground">@color/welcome_green</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
     <style name="Theme.SwypLauncher.Translucent" parent="Theme.SwypLauncher">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

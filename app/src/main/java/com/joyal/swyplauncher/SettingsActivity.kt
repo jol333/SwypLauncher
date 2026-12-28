@@ -139,6 +139,7 @@ class SettingsActivity : AppCompatActivity() {
                     preferencesRepository = preferencesRepository,
                     previewApps = previewApps.value,
                     screenEntryTimestamp = screenEntryTimestamp.longValue,
+                    skipAssistantPrompt = intent.getBooleanExtra(EXTRA_FROM_WELCOME, false),
                     shortcutsCount = shortcutsCount.intValue,
                     gesturesCount = gesturesCount.intValue,
                     shortcutsToFix = shortcutsToFix.intValue,
@@ -211,6 +212,11 @@ class SettingsActivity : AppCompatActivity() {
             preferencesRepository.setShortcutSearchEnabled(false)
         }
         isAssistantConfigured.value = isAssistant
+    }
+
+    companion object {
+        /** Coming from the welcome, which has just asked to set the assistant: don't ask again. */
+        const val EXTRA_FROM_WELCOME = "from_welcome"
     }
 }
 

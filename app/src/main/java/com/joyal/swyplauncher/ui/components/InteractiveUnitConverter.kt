@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.ui.state.UnitResultState
+import com.joyal.swyplauncher.ui.welcome.sheetDemoConverter
 import com.joyal.swyplauncher.util.UnitData
 import com.joyal.swyplauncher.util.UnitUtil
 
@@ -85,6 +86,7 @@ fun InteractiveUnitConverter(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetDemoConverter()
                 .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
                 .padding(8.dp)

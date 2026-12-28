@@ -81,6 +81,8 @@ fun BentoSettingsScreen(
     preferencesRepository: PreferencesRepository,
     previewApps: List<AppInfo> = emptyList(),
     screenEntryTimestamp: Long = 0L,
+    // Opens without the "Set as default assistant" sheet, this one time
+    skipAssistantPrompt: Boolean = false,
     shortcutsCount: Int = 0,
     gesturesCount: Int = 0,
     shortcutsToFix: Int = 0,
@@ -106,7 +108,7 @@ fun BentoSettingsScreen(
     var showConversionDialog by remember { mutableStateOf(false) }
     // Track if user dismissed the bottom sheet in this session
     // Using screenEntryTimestamp as key forces reset each time user enters settings
-    var userDismissedBottomSheet by remember(screenEntryTimestamp) { mutableStateOf(false) }
+    var userDismissedBottomSheet by remember(screenEntryTimestamp) { mutableStateOf(skipAssistantPrompt) }
     // "Don't ask again" on that sheet
     var assistantPromptDisabled by remember {
         mutableStateOf(preferencesRepository.isAssistantPromptDisabled())

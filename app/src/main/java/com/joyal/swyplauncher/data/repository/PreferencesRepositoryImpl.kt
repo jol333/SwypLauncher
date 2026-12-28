@@ -8,6 +8,7 @@ import com.joyal.swyplauncher.domain.model.IconPackIcon
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.MagicWord
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
+import com.joyal.swyplauncher.domain.repository.WelcomeStage
 import com.joyal.swyplauncher.util.LaunchTargetCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.json.JSONObject
@@ -145,6 +146,19 @@ class PreferencesRepositoryImpl @Inject constructor(
 
     override fun setOpenFromAppIcon(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_OPEN_FROM_APP_ICON, enabled) }
+    }
+
+    override fun getWelcomeStage(): WelcomeStage =
+        WelcomeStage.entries.find { it.name == prefs.getString(KEY_WELCOME_STAGE, null) } ?: WelcomeStage.NEW
+
+    override fun setWelcomeStage(stage: WelcomeStage) {
+        prefs.edit { putString(KEY_WELCOME_STAGE, stage.name) }
+    }
+
+    override fun getWelcomeStarts(): Int = prefs.getInt(KEY_WELCOME_STARTS, 0)
+
+    override fun setWelcomeStarts(count: Int) {
+        prefs.edit { putInt(KEY_WELCOME_STARTS, count) }
     }
 
     override fun isAssistantPromptDisabled(): Boolean =
@@ -383,6 +397,8 @@ class PreferencesRepositoryImpl @Inject constructor(
         private const val KEY_SHORTCUT_SEARCH_ENABLED = "shortcut_search_enabled"
         private const val KEY_SHOW_HIDDEN_APPS_IN_SEARCH = "show_hidden_apps_in_search"
         private const val KEY_OPEN_FROM_APP_ICON = "open_from_app_icon"
+        private const val KEY_WELCOME_STAGE = "welcome_stage"
+        private const val KEY_WELCOME_STARTS = "welcome_starts"
         private const val KEY_ASSISTANT_PROMPT_DISABLED = "assistant_prompt_disabled"
         private const val KEY_HIDDEN_SHORTCUTS = "hidden_shortcuts"
         private const val KEY_SHORTCUT_SEARCH_ALIASES = "shortcut_search_aliases"

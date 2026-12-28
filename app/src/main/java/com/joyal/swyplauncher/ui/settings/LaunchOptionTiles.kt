@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,11 +41,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -58,6 +63,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.ui.theme.BentoColors
+import com.joyal.swyplauncher.ui.welcome.AssistCall
+import com.joyal.swyplauncher.ui.welcome.drawHold
+import com.joyal.swyplauncher.ui.welcome.drawMark
+import com.joyal.swyplauncher.ui.welcome.drawSheet
+import com.joyal.swyplauncher.ui.welcome.easeIn
+import com.joyal.swyplauncher.ui.welcome.easeOut
+import com.joyal.swyplauncher.ui.welcome.easeSoft
+import com.joyal.swyplauncher.ui.welcome.hasNavigationButtons
+import com.joyal.swyplauncher.ui.welcome.line
+import com.joyal.swyplauncher.ui.welcome.linear
+import com.joyal.swyplauncher.ui.welcome.ramp
+import com.joyal.swyplauncher.ui.welcome.rememberLoop
 
 private val TileShape = RoundedCornerShape(24.dp)
 
@@ -215,74 +232,84 @@ private fun DrawScope.pill(color: Color, x: Dp, y: Dp, width: Dp, height: Dp) =
         cornerRadius = CornerRadius(height.toPx() / 2f)
     )
 
-/** The bottom of a phone, fading out upwards: a swipe in from the corner, and the power button. */
+/**
+ * The bottom of a phone, fading out upwards, with the gesture that opens the assistant on this phone
+ * (see [AssistCall.forPhone]) and Swyp coming up after it.
+ */
 @Composable
 private fun AssistantPicture(modifier: Modifier) {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val call = remember(configuration) { AssistCall.forPhone(context.hasNavigationButtons()).first() }
+    val loop = rememberLoop(if (call == AssistCall.CORNER) 3_800 else 4_400)
+    val swipe = remember { Path() }
+    val drawn = remember { Path() }
+    val measure = remember { PathMeasure() }
     Canvas(modifier) {
-        val left = 6.dp.toPx()
-        val right = 102.dp.toPx()
-        val bottom = size.height - 18.dp.toPx()
-        val radius = 26.dp.toPx()
-
-        val outline = Path().apply {
-            moveTo(left, 0f)
-            lineTo(left, bottom - radius)
-            quadraticTo(left, bottom, left + radius, bottom)
-            lineTo(right - radius, bottom)
-            quadraticTo(right, bottom, right, bottom - radius)
-            lineTo(right, 0f)
-        }
-        // Glow under the finger, kept inside the phone
-        val start = Offset(left + 15.dp.toPx(), bottom - 15.dp.toPx())
-        clipPath(outline) {
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(BentoColors.AccentGreen.copy(alpha = 0.4f), Color.Transparent),
-                    center = start,
-                    radius = 62.dp.toPx()
-                ),
-                radius = 62.dp.toPx(),
-                center = start
+        val unit = 1.dp.toPx()
+        val bottom = size.height / unit - 18f
+        scale(unit, unit, Offset.Zero) {
+            val t = loop.value
+            val outline = Path().apply {
+                moveTo(6f, 0f)
+                lineTo(6f, bottom - 26f)
+                quadraticTo(6f, bottom, 32f, bottom)
+                lineTo(76f, bottom)
+                quadraticTo(102f, bottom, 102f, bottom - 26f)
+                lineTo(102f, 0f)
+            }
+            // Up when the gesture is done, down again before the next one
+            val away = if (t < 0.92f) 1 - ramp(t, 0.46f, 0.62f, ::easeOut) else ramp(t, 0.92f, 1f, ::easeIn)
+            if (away < 1f) clipPath(outline) {
+                translate(top = away * 76f) {
+                    drawSheet(6f, 102f, bottom - 74f, bottom, 13f, SheetGreen)
+                    drawMark(Offset(54f, bottom - 31f), 28f, Color.White.copy(alpha = 0.92f))
+                }
+            }
+            drawPath(
+                outline,
+                Brush.verticalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.32f)), endY = bottom),
+                style = Stroke(2f)
             )
+            val shown = ramp(t, 0.02f, 0.1f, ::easeSoft)
+            val done = ramp(t, 0.46f, 0.56f, ::easeSoft)
+            val hold = ramp(t, 0.12f, 0.45f, ::linear)
+            when (call) {
+                AssistCall.CORNER -> {
+                    val alpha = shown * (1 - done)
+                    val start = Offset(21f, bottom - 15f)
+                    clipPath(outline) {
+                        drawCircle(
+                            Brush.radialGradient(
+                                listOf(BentoColors.AccentGreen.copy(alpha = 0.45f), Color.Transparent), start, 62f
+                            ), 62f, start, alpha
+                        )
+                    }
+                    swipe.rewind()
+                    swipe.moveTo(start.x, start.y)
+                    swipe.quadraticTo(59f, bottom - 23f, 70f, bottom - 64f)
+                    measure.setPath(swipe, false)
+                    val reached = measure.length * ramp(t, 0.14f, 0.42f)
+                    drawn.rewind()
+                    measure.getSegment(0f, reached, drawn)
+                    drawPath(drawn, BentoColors.AccentGreenLight, alpha * 0.55f, line(4f))
+                    val tip = if (reached > 0f) measure.getPosition(reached) else start
+                    drawCircle(BentoColors.AccentGreenLight, 11f, tip, alpha * 0.35f)
+                    drawCircle(BentoColors.AccentGreenLight, 5.5f, tip, alpha)
+                }
+
+                // The key on the phone's side
+                else -> {
+                    drawRoundRect(AccentAmber, Offset(104.5f, 52f), Size(4f, 30f), CornerRadius(2f))
+                    drawHold(Offset(126f, 67f), 0.5f, hold, done, shown, BentoColors.AccentGreenLight, HoldGround)
+                }
+            }
         }
-        drawPath(
-            outline,
-            Brush.verticalGradient(
-                listOf(Color.Transparent, Color.White.copy(alpha = 0.32f)),
-                endY = bottom
-            ),
-            style = Stroke(2.dp.toPx())
-        )
-
-        // Diagonal swipe
-        val tip = Offset(left + 64.dp.toPx(), bottom - 64.dp.toPx())
-        val stroke = Stroke(4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        drawPath(
-            Path().apply {
-                moveTo(start.x, start.y)
-                quadraticTo(left + 53.dp.toPx(), bottom - 23.dp.toPx(), tip.x, tip.y)
-            },
-            Brush.linearGradient(
-                listOf(BentoColors.AccentGreen.copy(alpha = 0.1f), BentoColors.AccentGreenLight),
-                start = start,
-                end = tip
-            ),
-            style = stroke
-        )
-        drawPath(
-            Path().apply {
-                moveTo(tip.x - 12.dp.toPx(), tip.y + 7.dp.toPx())
-                lineTo(tip.x, tip.y)
-                lineTo(tip.x + 5.dp.toPx(), tip.y + 13.dp.toPx())
-            },
-            BentoColors.AccentGreenLight,
-            style = stroke
-        )
-
-        // Power button
-        pill(AccentAmber, 104.5.dp, 44.dp, 4.dp, 26.dp)
     }
 }
+
+private val SheetGreen = Color(0xFF00744F)
+private val HoldGround = Color.White.copy(alpha = 0.08f)
 
 /** Swyp's icon being tapped. */
 @Composable

@@ -126,7 +126,7 @@ fun LaunchOptionsCardContent() {
 }
 
 /** Which of the ways to open Swyp are already set up. */
-private data class ActiveLaunchOptions(
+internal data class ActiveLaunchOptions(
     val assistant: Boolean = false,
     val widget: Boolean = false,
     val shortcut: Boolean = false,
@@ -287,7 +287,7 @@ private fun LaunchOptionTileRow(content: @Composable RowScope.() -> Unit) {
     )
 }
 
-private fun readActiveLaunchOptions(context: Context) = ActiveLaunchOptions(
+internal fun readActiveLaunchOptions(context: Context) = ActiveLaunchOptions(
     assistant = checkIsDefaultAssistant(context),
     widget = runCatching {
         AppWidgetManager.getInstance(context)
@@ -311,7 +311,7 @@ private fun checkIsDefaultAssistant(context: Context): Boolean {
     }
 }
 
-private fun requestPinWidget(context: Context) {
+internal fun requestPinWidget(context: Context) {
     val appWidgetManager = AppWidgetManager.getInstance(context)
     val widgetProvider = ComponentName(context, SwypLauncherWidgetReceiver::class.java)
     if (appWidgetManager.isRequestPinAppWidgetSupported) {
@@ -319,7 +319,7 @@ private fun requestPinWidget(context: Context) {
     }
 }
 
-private fun requestPinShortcut(context: Context) {
+internal fun requestPinShortcut(context: Context) {
     val shortcutManager = context.getSystemService(ShortcutManager::class.java) ?: return
     if (!shortcutManager.isRequestPinShortcutSupported) return
 
@@ -338,7 +338,7 @@ private fun requestPinShortcut(context: Context) {
     shortcutManager.requestPinShortcut(shortcutInfo, null)
 }
 
-private fun requestAddTile(context: Context, onAdded: () -> Unit) {
+internal fun requestAddTile(context: Context, onAdded: () -> Unit) {
     val statusBarManager = context.getSystemService(StatusBarManager::class.java)
     statusBarManager?.requestAddTileService(
         ComponentName(context, com.joyal.swyplauncher.service.SwypLauncherTileService::class.java),

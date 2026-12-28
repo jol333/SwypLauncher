@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -48,6 +49,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -68,9 +71,12 @@ import com.joyal.swyplauncher.ui.components.TooltipAbove
 import com.joyal.swyplauncher.ui.components.animateInputAreaExpansion
 import com.joyal.swyplauncher.ui.viewmodel.HandwritingViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
+import com.joyal.swyplauncher.ui.welcome.InkPen
+import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
 import kotlinx.coroutines.flow.first
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -284,7 +290,9 @@ fun HandwritingModeScreen(
     val configuration = LocalConfiguration.current
     val isLandscape =
         configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    val canvasHeight = if (isLandscape) 160.dp else 260.dp
+    // Set while the welcome story plays this screen; null in the assistant
+    val demo = LocalSheetDemo.current
+    val canvasHeight = demo?.canvasHeight ?: if (isLandscape) 160.dp else 260.dp
 
     // With the app list deferred and nothing recognized yet, there is nothing to show below the
     // canvas, so the whole space is for writing. It shrinks to its usual height for the results.
@@ -307,6 +315,68 @@ fun HandwritingModeScreen(
     }
     LaunchedEffect(handwritingState.strokes.isEmpty()) {
         if (handwritingState.strokes.isEmpty()) shrunkInkScale = 1f
+    }
+
+    // The inverse of the scale the ink is drawn with
+    fun toInkSpace(position: Offset, canvasWidth: Int): Offset {
+        val scale = inkScale()
+        val centerX = canvasWidth / 2f
+        return Offset(centerX + (position.x - centerX) / scale, position.y / scale)
+    }
+
+    fun startStroke(at: Offset, canvasWidth: Int) {
+        // Cancel pending recognition so its result doesn't
+        // recompose the grid while this stroke is drawn
+        handwritingViewModel.onStrokeDrawingStarted()
+        currentPath.clear()
+        currentPath.add(toInkSpace(at, canvasWidth))
+        // Burst of particles on start
+        emitSparkles(
+            particles = particles,
+            at = at,
+            baseStrokeWidth = baseStrokeWidth,
+            // From the clock: the frame loop is still asleep at this point
+            hue = inkHueAt(System.nanoTime())
+        )
+    }
+
+    fun extendStroke(to: Offset, canvasWidth: Int) {
+        currentPath.add(toInkSpace(to, canvasWidth))
+        // Emit sparkles along the stroke
+        emitSparkles(
+            particles = particles,
+            at = to,
+            baseStrokeWidth = baseStrokeWidth,
+            hue = hue
+        )
+    }
+
+    fun finishStroke() {
+        if (currentPath.isNotEmpty()) {
+            val now = System.currentTimeMillis()
+            val points = currentPath.mapIndexed { index, offset ->
+                InkPoint(
+                    x = offset.x,
+                    y = offset.y,
+                    timestamp = now + index
+                )
+            }
+            handwritingViewModel.addStroke(InkStroke(points))
+            currentPath.clear()
+        }
+    }
+
+    if (demo != null) {
+        DisposableEffect(demo) {
+            val pen = object : InkPen {
+                private val width get() = demo.canvasBounds.width.roundToInt()
+                override fun down(at: Offset) = startStroke(at, width)
+                override fun move(to: Offset) = extendStroke(to, width)
+                override fun up() = finishStroke()
+            }
+            demo.pen = pen
+            onDispose { if (demo.pen === pen) demo.pen = null }
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -386,54 +456,16 @@ fun HandwritingModeScreen(
         Layout(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(
+                    if (demo == null) Modifier
+                    else Modifier.onGloballyPositioned { demo.canvasBounds = it.boundsInWindow() }
+                )
                 .pointerInput(handwritingState.isInitialized) {
                     if (handwritingState.isInitialized) {
-                        // The inverse of the scale the ink is drawn with
-                        fun toInkSpace(position: Offset): Offset {
-                            val scale = inkScale()
-                            val centerX = size.width / 2f
-                            return Offset(centerX + (position.x - centerX) / scale, position.y / scale)
-                        }
                         detectDragGestures(
-                            onDragStart = { offset ->
-                                // Cancel pending recognition so its result doesn't
-                                // recompose the grid while this stroke is drawn
-                                handwritingViewModel.onStrokeDrawingStarted()
-                                currentPath.clear()
-                                currentPath.add(toInkSpace(offset))
-                                // Burst of particles on start
-                                emitSparkles(
-                                    particles = particles,
-                                    at = offset,
-                                    baseStrokeWidth = baseStrokeWidth,
-                                    // From the clock: the frame loop is still asleep at this point
-                                    hue = inkHueAt(System.nanoTime())
-                                )
-                            },
-                            onDrag = { change, _ ->
-                                currentPath.add(toInkSpace(change.position))
-                                // Emit sparkles along the stroke
-                                emitSparkles(
-                                    particles = particles,
-                                    at = change.position,
-                                    baseStrokeWidth = baseStrokeWidth,
-                                    hue = hue
-                                )
-                            },
-                            onDragEnd = {
-                                if (currentPath.isNotEmpty()) {
-                                    val now = System.currentTimeMillis()
-                                    val points = currentPath.mapIndexed { index, offset ->
-                                        InkPoint(
-                                            x = offset.x,
-                                            y = offset.y,
-                                            timestamp = now + index
-                                        )
-                                    }
-                                    handwritingViewModel.addStroke(InkStroke(points))
-                                    currentPath.clear()
-                                }
-                            }
+                            onDragStart = { startStroke(it, size.width) },
+                            onDrag = { change, _ -> extendStroke(change.position, size.width) },
+                            onDragEnd = { finishStroke() }
                         )
                     }
                 },
@@ -494,7 +526,7 @@ fun HandwritingModeScreen(
 
                         else -> {
                             // "Scribble here" hint - show only when initialized, no strokes, and not currently drawing
-                            if (handwritingState.isInitialized && handwritingState.strokes.isEmpty() && !isDrawing) {
+                            if (handwritingState.isInitialized && handwritingState.strokes.isEmpty() && !isDrawing && demo == null) {
                                 Icon(
                                     imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(
                                         R.drawable.ic_scribble_here

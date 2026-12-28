@@ -65,6 +65,7 @@ import com.joyal.swyplauncher.ui.components.animateInputAreaExpansion
 import com.joyal.swyplauncher.ui.components.expandAndCenter
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.ui.viewmodel.VoiceViewModel
+import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
 import com.joyal.swyplauncher.util.safeStartActivity
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -98,10 +99,13 @@ fun VoiceModeScreen(
     // Grid state for scrolling
     val voiceGridState = rememberLazyGridState()
 
+    // The welcome story acts voice mode out: nothing is recorded, so there is nothing to ask for
+    val isDemo = LocalSheetDemo.current != null
+
     // Permission state
     var hasPermission by remember {
         mutableStateOf(
-            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+            isDemo || context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                     android.content.pm.PackageManager.PERMISSION_GRANTED
         )
     }
@@ -126,7 +130,7 @@ fun VoiceModeScreen(
     }
 
     fun refreshPermission() {
-        val granted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+        val granted = isDemo || context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
         hasPermission = granted
         if (granted) permanentlyDenied = false
@@ -304,7 +308,8 @@ fun VoiceModeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .expandAndCenter(expansion, ShowAllAppsClearance)
-                    .padding(16.dp),
+                    // The story's answer has to fit under it, on short screens as well
+                    .padding(horizontal = 16.dp, vertical = if (isDemo) 2.dp else 16.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {

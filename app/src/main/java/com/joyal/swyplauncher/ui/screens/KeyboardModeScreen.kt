@@ -44,6 +44,7 @@ import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.ui.components.LocalAppSelection
 import com.joyal.swyplauncher.ui.viewmodel.KeyboardViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
+import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
 
 @Composable
 fun KeyboardModeScreen(
@@ -77,8 +78,11 @@ fun KeyboardModeScreen(
     // Track menu state outside of LazyGrid items to prevent state loss
     var selectedAppIndex by remember { mutableIntStateOf(-1) }
 
+    val isDemo = LocalSheetDemo.current != null
+
     // Auto-focus and show keyboard when active
     LaunchedEffect(isActive) {
+        if (isDemo) return@LaunchedEffect
         if (isActive) {
             // Add delay only when switching modes (not initial mode)
             if (!isInitialMode) {

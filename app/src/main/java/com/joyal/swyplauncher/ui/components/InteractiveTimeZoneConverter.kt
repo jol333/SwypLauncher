@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.ui.state.TimeZoneResultState
+import com.joyal.swyplauncher.ui.welcome.sheetDemoConverter
 import com.joyal.swyplauncher.util.TimeZoneData
 import com.joyal.swyplauncher.util.TimeZoneUtil
 
@@ -72,6 +73,7 @@ fun InteractiveTimeZoneConverter(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetDemoConverter()
                 .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
                 .padding(8.dp),

@@ -147,6 +147,8 @@ import com.joyal.swyplauncher.ui.triggers.TriggersActivity
 import com.joyal.swyplauncher.ui.util.rememberSystemBlurSupported
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.ui.viewmodel.ModeViewModel
+import com.joyal.swyplauncher.ui.welcome.AssistPractice
+import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -362,7 +364,8 @@ fun AssistantScreen(
 
     LaunchedEffect(Unit) {
         modeViewModel.refreshEnabledModes()
-        if (launcherViewModel.shouldPromptForUsageStatsPermission()) {
+        // Not over the welcome's "now try it": the next open asks
+        if (!AssistPractice.isActive && launcherViewModel.shouldPromptForUsageStatsPermission()) {
             delay(500)
             showUsageStatsPrompt = true
         }
@@ -808,11 +811,13 @@ fun AssistantScreen(
 
                         // What the multi-select bar shows blurred through it: the mode pager
                         val selectionBackdrop = rememberGlassBackdrop()
+                        // Only while the welcome story plays the sheet: room for its caption
+                        val captionRoom = LocalSheetDemo.current?.captionRoom ?: 0.dp
 
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(bottom = bottomInsetDp)
+                                .padding(bottom = bottomInsetDp + captionRoom)
                         ) {
                             if (isLandscape) {
                                 Row(modifier = Modifier.fillMaxSize()) {

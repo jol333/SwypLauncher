@@ -54,7 +54,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -90,6 +92,8 @@ import com.joyal.swyplauncher.ui.state.TimeZoneResultState
 import com.joyal.swyplauncher.ui.state.UnitResultState
 import com.joyal.swyplauncher.ui.util.combineAppListsWithHeaders
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
+import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
+import com.joyal.swyplauncher.ui.welcome.wantedFirst
 import com.joyal.swyplauncher.util.CalculatorUtil
 import com.joyal.swyplauncher.util.copyToClipboard
 import com.joyal.swyplauncher.util.playStoreSearchIntent
@@ -800,6 +804,13 @@ fun SearchModeResults(
     // applies while not searching (a query always shows full results).
     val deferFullList = !loadAllAppsOnOpen && !allAppsRevealed && query.isEmpty()
 
+    // The welcome story types and speaks only what has an answer: no apps until it has been worked out
+    val demo = LocalSheetDemo.current
+    if (demo != null && launcherMode == LauncherMode.VOICE && !demo.showsSpokenAnswer) return
+    if (demo != null && launcherMode != LauncherMode.HANDWRITING && calculatorResult == null &&
+        currencyResult == null && unitResult == null && timeZoneResult == null
+    ) return
+
     when {
         calculatorResult != null -> ResultDisplay(
             inputText = CalculatorUtil.normalizeForDisplay(query),
@@ -852,7 +863,7 @@ fun SearchModeResults(
             }
             val scope = rememberCoroutineScope()
             AppResultGrid(
-                items = combinedAppList,
+                items = demo?.wantedFirst(combinedAppList) ?: combinedAppList,
                 gridSize = gridSize,
                 cornerRadius = cornerRadius,
                 gridState = gridState,
@@ -868,7 +879,10 @@ fun SearchModeResults(
                 },
                 onAddShortcut = onAddShortcut,
                 onAddGesture = onAddGesture,
-                modifier = modifier,
+                modifier = if (demo == null) modifier else modifier.onGloballyPositioned {
+                    demo.resultsBounds = it.boundsInWindow()
+                    demo.resultColumns = gridSize
+                },
                 hiddenAppIds = hiddenAppIds,
                 onUnhideApp = { app -> launcherViewModel.unhideApp(app.getIdentifier()) },
                 onLaunchShortcut = { shortcut ->
@@ -913,6 +927,8 @@ fun DeferredAppsPlaceholder(
     modifier: Modifier = Modifier,
     fillArea: Boolean = true,
 ) {
+    // The welcome story has a caption there instead
+    if (LocalSheetDemo.current != null) return
     LazyColumn(
         modifier = if (fillArea) modifier.fillMaxSize() else modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.Bottom,

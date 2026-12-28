@@ -44,12 +44,15 @@ class HandwritingViewModel @Inject constructor(
     )
     val uiState: StateFlow<HandwritingUiState> = _uiState.asStateFlow()
 
+    /** How long after a stroke it is read, unless another one follows. The welcome story reads at once. */
+    var recognitionDebounceMs = RECOGNITION_DEBOUNCE_MS
+
     private val _matchedGesture = MutableStateFlow<CustomGesture?>(null)
     val matchedGesture: StateFlow<CustomGesture?> = _matchedGesture.asStateFlow()
 
     private var recognitionJob: Job? = null
 
-    private companion object {
+    companion object {
         // Wait for a short pause in drawing before recognizing. Fast consecutive
         // strokes keep pushing this back, so recognition results (and the app-grid
         // recomposition they trigger) never land on the main thread mid-stroke,
@@ -116,7 +119,7 @@ class HandwritingViewModel @Inject constructor(
 
     private fun scheduleRecognition(
         strokes: List<InkStroke>,
-        debounceMillis: Long = RECOGNITION_DEBOUNCE_MS
+        debounceMillis: Long = recognitionDebounceMs
     ) {
         recognitionJob?.cancel()
         recognitionJob = viewModelScope.launch {

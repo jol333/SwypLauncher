@@ -47,6 +47,16 @@
             </intent-filter>
         </activity>
 
+        <!-- First open only: the story and "Select ways to open", see WelcomeGate -->
+        <activity
+            android:name=".ui.welcome.WelcomeActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:theme="@style/Theme.SwypLauncher.Welcome"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity" />
+
         <!-- Exported: also opened by the system's assistant settings (voice_interaction_service.xml) -->
         <activity
             android:name=".SettingsActivity"

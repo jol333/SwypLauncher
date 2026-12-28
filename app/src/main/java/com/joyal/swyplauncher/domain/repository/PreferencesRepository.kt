@@ -52,6 +52,12 @@ interface PreferencesRepository {
     fun isOpenFromAppIconEnabled(): Boolean
     fun setOpenFromAppIcon(enabled: Boolean)
 
+    // How far the first-open welcome got, and how many times it was started (see WelcomeGate)
+    fun getWelcomeStage(): WelcomeStage
+    fun setWelcomeStage(stage: WelcomeStage)
+    fun getWelcomeStarts(): Int
+    fun setWelcomeStarts(count: Int)
+
     // The user chose "Don't ask again" on the "Set as default assistant" sheet in settings.
     fun isAssistantPromptDisabled(): Boolean
     fun setAssistantPromptDisabled()
@@ -110,6 +116,11 @@ interface PreferencesRepository {
     fun getCurrencyRatesBase(): String?
     fun getCurrencyRatesTimestamp(): Long
     fun setCurrencyRates(base: String, json: String, timestamp: Long)
+}
+
+/** The first-open welcome: a story, then "Select ways to open". */
+enum class WelcomeStage {
+    NEW, STORY_SEEN, DONE
 }
 
 enum class AppSortOrder {

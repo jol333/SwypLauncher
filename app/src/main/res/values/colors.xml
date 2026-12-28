@@ -13,4 +13,5 @@
     <color name="widget_accent_container">#1F00BC7D</color>
     <color name="widget_on_accent">#FFFFFF</color>
     <color name="widget_ripple">#1F18181B</color>
+    <color name="welcome_green">#00A974</color>
 </resources>
