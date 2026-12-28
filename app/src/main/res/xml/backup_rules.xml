@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-   Legacy Auto Backup rules (API <= 30). The app's minSdk is 34, so this file is
-   effectively unused at runtime; data_extraction_rules.xml is authoritative. Kept in
-   sync for correctness: exclude the privacy-sensitive prefs and usage DataStore.
+   Legacy Auto Backup rules (API <= 30), unused with minSdk 34 but kept the same as
+   data_extraction_rules.xml, which is authoritative.
 -->
 <full-backup-content>
-    <exclude domain="sharedpref" path="swyplauncher_prefs.xml" />
-    <exclude domain="file" path="datastore/" />
+    <include domain="sharedpref" path="swyplauncher_prefs.xml" />
 </full-backup-content>

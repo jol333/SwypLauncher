@@ -7,7 +7,7 @@ interface PreferencesRepository {
     fun setHandwritingInitToastShown()
     
     fun hasDownloadedHandwritingModel(): Boolean
-    fun setHandwritingModelDownloaded()
+    fun setHandwritingModelDownloaded(downloaded: Boolean = true)
     
     fun getSelectedMode(): LauncherMode
     fun setSelectedMode(mode: LauncherMode)
@@ -42,6 +42,8 @@ interface PreferencesRepository {
     // automatically switched off when the role is revoked.
     fun isShortcutSearchEnabled(): Boolean
     fun setShortcutSearchEnabled(enabled: Boolean)
+    // It was on in settings restored from a backup: comes back on once Swyp is the assistant here
+    fun isShortcutSearchAwaitingAssistant(): Boolean
 
     // Include hidden apps (and their app shortcuts) in search results (default off). Hidden apps
     // still stay out of the plain app list, Index mode and custom-gesture results.

@@ -50,6 +50,7 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.joyal.swyplauncher.R
+import com.joyal.swyplauncher.data.source.SettingsStore
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.ui.AssistActivity
 import kotlinx.coroutines.channels.awaitClose
@@ -81,7 +82,7 @@ class SwypLauncherWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = context.getSharedPreferences("swyplauncher_prefs", Context.MODE_PRIVATE)
+        val prefs = SettingsStore.open(context)
         val initialModes = readEnabledModes(prefs)
 
         provideContent {
@@ -99,6 +100,7 @@ private const val KEY_ENABLED_MODES = "enabled_modes" // = PreferencesRepository
 private fun readEnabledModes(prefs: SharedPreferences): List<LauncherMode> {
     val saved = prefs.getString(KEY_ENABLED_MODES, null) ?: return LauncherMode.entries.toList()
     return saved.split(",").mapNotNull { name -> LauncherMode.entries.find { it.name == name } }
+        .distinct().ifEmpty { LauncherMode.entries.toList() }
 }
 
 private fun enabledModesFlow(prefs: SharedPreferences): Flow<List<LauncherMode>> = callbackFlow {

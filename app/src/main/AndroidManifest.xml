@@ -27,6 +27,7 @@
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
+        android:restoreAnyVersion="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -34,6 +35,12 @@
         android:theme="@style/Theme.SwypLauncher"
         android:enableOnBackInvokedCallback="true"
         android:localeConfig="@xml/locales_config">
+        <!-- Restore without LauncherApplication running: it would load the settings before they are
+             replaced and then write the old ones back (Android 16+ decides for itself otherwise) -->
+        <property
+            android:name="android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE"
+            android:value="true" />
+
         <!-- The app icon: forwards to settings or the assistant, see MainActivity -->
         <activity
             android:name=".MainActivity"

@@ -2,8 +2,10 @@ package com.joyal.swyplauncher.data.repository
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -15,10 +17,14 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.appUsageDataStore: DataStore<Preferences> by preferencesDataStore(name = "app_usage")
+private val Context.appUsageDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "app_usage",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
+)
 
 @Singleton
 class AppUsageRepository @Inject constructor(
@@ -39,7 +45,11 @@ class AppUsageRepository @Inject constructor(
                 cachedPreferences
             } else {
                 // Refresh cache
-                val prefs = dataStore.data.firstOrNull()
+                val prefs = try {
+                    dataStore.data.firstOrNull()
+                } catch (e: IOException) {
+                    null // Not readable, e.g. put back by a root backup app under the wrong owner
+                }
                 if (prefs != null) {
                     cachedPreferences = prefs
                     lastCacheTime = now
@@ -74,10 +84,14 @@ class AppUsageRepository @Inject constructor(
         val countKey = intPreferencesKey("${safeIdentifier}_count")
         val timestampKey = longPreferencesKey("${safeIdentifier}_timestamp")
 
-        dataStore.edit { preferences ->
-            val currentCount = preferences[countKey] ?: 0
-            preferences[countKey] = currentCount + 1
-            preferences[timestampKey] = System.currentTimeMillis()
+        try {
+            dataStore.edit { preferences ->
+                val currentCount = preferences[countKey] ?: 0
+                preferences[countKey] = currentCount + 1
+                preferences[timestampKey] = System.currentTimeMillis()
+            }
+        } catch (e: IOException) {
+            return // Not counted; opening the app matters more
         }
         // Invalidate cache after write
         invalidateCache()

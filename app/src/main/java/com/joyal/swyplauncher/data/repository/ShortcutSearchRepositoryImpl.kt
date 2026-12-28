@@ -46,6 +46,9 @@ class ShortcutSearchRepositoryImpl @Inject constructor(
     private val iconCache = LruCache<String, ShortcutIcon>(48)
 
     override suspend fun prewarm() {
+        if (preferencesRepository.isShortcutSearchAwaitingAssistant() && isAssistantRoleHeld()) {
+            preferencesRepository.setShortcutSearchEnabled(true)
+        }
         if (!preferencesRepository.isShortcutSearchEnabled()) return
         // Each assistant session refreshes a stale index up front; searches themselves
         // never block on freshness, only on the very first load.
@@ -158,7 +161,7 @@ class ShortcutSearchRepositoryImpl @Inject constructor(
             cachedIndex(maxAgeMs)?.let { return it }
             if (!isAssistantRoleHeld()) {
                 invalidate()
-                preferencesRepository.setShortcutSearchEnabled(false)
+                if (preferencesRepository.isShortcutSearchEnabled()) preferencesRepository.setShortcutSearchEnabled(false)
                 return null
             }
             withContext(Dispatchers.IO) { loadIndex() }.also {

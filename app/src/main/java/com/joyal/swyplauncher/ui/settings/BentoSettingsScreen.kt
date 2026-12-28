@@ -132,12 +132,9 @@ fun BentoSettingsScreen(
     // Bottom sheet asking the user to become the default assistant before enabling
     // shortcut search (the OS only grants shortcut access to the role holder)
     var showShortcutSearchAssistantSheet by remember { mutableStateOf(false) }
-    // Role revoked → shortcut access is gone, so the setting switches itself off
+    // SettingsActivity switches the setting off with the role, and back on after a restore
     LaunchedEffect(isAssistantConfigured) {
-        if (!isAssistantConfigured && shortcutSearchEnabled) {
-            shortcutSearchEnabled = false
-            preferencesRepository.setShortcutSearchEnabled(false)
-        }
+        shortcutSearchEnabled = preferencesRepository.isShortcutSearchEnabled()
     }
     var backgroundBlurEnabled by remember {
         mutableStateOf(preferencesRepository.isBackgroundBlurEnabled())

@@ -48,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.joyal.swyplauncher.R
+import com.joyal.swyplauncher.data.source.SettingsStore
 import com.joyal.swyplauncher.ui.theme.BentoColors
 import com.joyal.swyplauncher.widget.SwypLauncherWidgetReceiver
 import kotlinx.coroutines.Dispatchers
@@ -298,8 +299,7 @@ internal fun readActiveLaunchOptions(context: Context) = ActiveLaunchOptions(
         context.getSystemService(ShortcutManager::class.java)
             .pinnedShortcuts.any { it.id == PINNED_SHORTCUT_ID }
     }.getOrDefault(false),
-    quickSettingsTile = context.getSharedPreferences("swyplauncher_prefs", Context.MODE_PRIVATE)
-        .getBoolean("qs_tile_added", false)
+    quickSettingsTile = SettingsStore.open(context).getBoolean(SettingsStore.KEY_TILE_ADDED, false)
 )
 
 private fun checkIsDefaultAssistant(context: Context): Boolean {
@@ -349,8 +349,7 @@ internal fun requestAddTile(context: Context, onAdded: () -> Unit) {
         if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
             result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
         ) {
-            context.getSharedPreferences("swyplauncher_prefs", Context.MODE_PRIVATE)
-                .edit { putBoolean("qs_tile_added", true) }
+            SettingsStore.open(context).edit { putBoolean(SettingsStore.KEY_TILE_ADDED, true) }
             onAdded()
         }
     }

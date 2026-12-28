@@ -207,9 +207,11 @@ class SettingsActivity : AppCompatActivity() {
         val isAssistant =
             getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
         // Shortcut search only works while holding the assistant role — turn it off
-        // automatically when the role is revoked
-        if (!isAssistant) {
+        // automatically when the role is revoked, and back on once a restored phone has it again
+        if (!isAssistant && preferencesRepository.isShortcutSearchEnabled()) {
             preferencesRepository.setShortcutSearchEnabled(false)
+        } else if (isAssistant && preferencesRepository.isShortcutSearchAwaitingAssistant()) {
+            preferencesRepository.setShortcutSearchEnabled(true)
         }
         isAssistantConfigured.value = isAssistant
     }

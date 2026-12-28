@@ -3,6 +3,7 @@ package com.joyal.swyplauncher.data.repository
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.joyal.swyplauncher.data.source.SettingsStore
 import com.joyal.swyplauncher.domain.model.AppIconChoice
 import com.joyal.swyplauncher.domain.model.IconPackIcon
 import com.joyal.swyplauncher.domain.model.LauncherMode
@@ -17,13 +18,10 @@ import javax.inject.Singleton
 
 @Singleton
 class PreferencesRepositoryImpl @Inject constructor(
-    @param:ApplicationContext private val context: Context
+    @ApplicationContext context: Context
 ) : PreferencesRepository {
 
-    private val prefs: SharedPreferences = context.getSharedPreferences(
-        "swyplauncher_prefs",
-        Context.MODE_PRIVATE
-    )
+    private val prefs: SharedPreferences = SettingsStore.open(context)
 
     override fun hasShownHandwritingInitToast(): Boolean = 
         prefs.getBoolean(KEY_HANDWRITING_INIT_TOAST_SHOWN, false)
@@ -35,8 +33,8 @@ class PreferencesRepositoryImpl @Inject constructor(
     override fun hasDownloadedHandwritingModel(): Boolean = 
         prefs.getBoolean(KEY_HANDWRITING_MODEL_DOWNLOADED, false)
 
-    override fun setHandwritingModelDownloaded() {
-        prefs.edit { putBoolean(KEY_HANDWRITING_MODEL_DOWNLOADED, true) }
+    override fun setHandwritingModelDownloaded(downloaded: Boolean) {
+        prefs.edit { putBoolean(KEY_HANDWRITING_MODEL_DOWNLOADED, downloaded) }
     }
 
     override fun getSelectedMode(): LauncherMode {
@@ -101,13 +99,14 @@ class PreferencesRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun getGridSize(): Int = prefs.getInt(KEY_GRID_SIZE, 4)
+    // These three are kept to what their sliders offer: another version may offer more
+    override fun getGridSize(): Int = prefs.getInt(KEY_GRID_SIZE, 4).coerceIn(3, 6)
 
     override fun setGridSize(size: Int) {
         prefs.edit { putInt(KEY_GRID_SIZE, size) }
     }
 
-    override fun getCornerRadius(): Float = prefs.getFloat(KEY_CORNER_RADIUS, 0.85f)
+    override fun getCornerRadius(): Float = prefs.getFloat(KEY_CORNER_RADIUS, 0.85f).coerceIn(0f, 1f)
 
     override fun setCornerRadius(radius: Float) {
         prefs.edit { putFloat(KEY_CORNER_RADIUS, radius) }
@@ -131,8 +130,14 @@ class PreferencesRepositoryImpl @Inject constructor(
         prefs.getBoolean(KEY_SHORTCUT_SEARCH_ENABLED, false)
 
     override fun setShortcutSearchEnabled(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_SHORTCUT_SEARCH_ENABLED, enabled) }
+        prefs.edit {
+            putBoolean(KEY_SHORTCUT_SEARCH_ENABLED, enabled)
+            remove(KEY_SHORTCUT_SEARCH_AWAITS_ASSISTANT)
+        }
     }
+
+    override fun isShortcutSearchAwaitingAssistant(): Boolean =
+        prefs.getBoolean(KEY_SHORTCUT_SEARCH_AWAITS_ASSISTANT, false)
 
     override fun isShowHiddenAppsInSearchEnabled(): Boolean =
         prefs.getBoolean(KEY_SHOW_HIDDEN_APPS_IN_SEARCH, false)
@@ -148,8 +153,11 @@ class PreferencesRepositoryImpl @Inject constructor(
         prefs.edit { putBoolean(KEY_OPEN_FROM_APP_ICON, enabled) }
     }
 
-    override fun getWelcomeStage(): WelcomeStage =
-        WelcomeStage.entries.find { it.name == prefs.getString(KEY_WELCOME_STAGE, null) } ?: WelcomeStage.NEW
+    override fun getWelcomeStage(): WelcomeStage {
+        val name = prefs.getString(KEY_WELCOME_STAGE, null) ?: return WelcomeStage.NEW
+        // One this version doesn't know is a later version's: no new user
+        return WelcomeStage.entries.find { it.name == name } ?: WelcomeStage.DONE
+    }
 
     override fun setWelcomeStage(stage: WelcomeStage) {
         prefs.edit { putString(KEY_WELCOME_STAGE, stage.name) }
@@ -188,7 +196,7 @@ class PreferencesRepositoryImpl @Inject constructor(
         return if (saved != null) {
             saved.split(",").mapNotNull { 
                 try { LauncherMode.valueOf(it) } catch (e: Exception) { null }
-            }
+            }.distinct().ifEmpty { LauncherMode.entries } // only modes this version doesn't have
         } else {
             LauncherMode.entries
         }
@@ -226,7 +234,7 @@ class PreferencesRepositoryImpl @Inject constructor(
         prefs.edit { putBoolean(KEY_BACKGROUND_BLUR_ENABLED, enabled) }
     }
 
-    override fun getBlurLevel(): Int = prefs.getInt(KEY_BLUR_LEVEL, 80)
+    override fun getBlurLevel(): Int = prefs.getInt(KEY_BLUR_LEVEL, 80).coerceIn(10, 150)
 
     override fun setBlurLevel(level: Int) {
         prefs.edit { putInt(KEY_BLUR_LEVEL, level) }
@@ -386,34 +394,35 @@ class PreferencesRepositoryImpl @Inject constructor(
     }
 
     companion object {
-        private const val KEY_HANDWRITING_INIT_TOAST_SHOWN = "handwriting_init_toast_shown"
-        private const val KEY_HANDWRITING_MODEL_DOWNLOADED = "handwriting_model_downloaded"
+        internal const val KEY_HANDWRITING_INIT_TOAST_SHOWN = "handwriting_init_toast_shown"
+        internal const val KEY_HANDWRITING_MODEL_DOWNLOADED = "handwriting_model_downloaded"
         private const val KEY_SELECTED_MODE = "selected_mode"
         private const val KEY_HIDDEN_APPS = "hidden_apps"
         private const val KEY_GRID_SIZE = "grid_size"
         private const val KEY_CORNER_RADIUS = "corner_radius"
         private const val KEY_AUTO_OPEN_SINGLE_RESULT = "auto_open_single_result"
         private const val KEY_LOAD_ALL_APPS_ON_OPEN = "load_all_apps_on_open"
-        private const val KEY_SHORTCUT_SEARCH_ENABLED = "shortcut_search_enabled"
+        internal const val KEY_SHORTCUT_SEARCH_ENABLED = "shortcut_search_enabled"
+        internal const val KEY_SHORTCUT_SEARCH_AWAITS_ASSISTANT = "shortcut_search_awaits_assistant"
         private const val KEY_SHOW_HIDDEN_APPS_IN_SEARCH = "show_hidden_apps_in_search"
         private const val KEY_OPEN_FROM_APP_ICON = "open_from_app_icon"
-        private const val KEY_WELCOME_STAGE = "welcome_stage"
-        private const val KEY_WELCOME_STARTS = "welcome_starts"
+        internal const val KEY_WELCOME_STAGE = "welcome_stage"
+        internal const val KEY_WELCOME_STARTS = "welcome_starts"
         private const val KEY_ASSISTANT_PROMPT_DISABLED = "assistant_prompt_disabled"
         private const val KEY_HIDDEN_SHORTCUTS = "hidden_shortcuts"
         private const val KEY_SHORTCUT_SEARCH_ALIASES = "shortcut_search_aliases"
         private const val KEY_ENABLED_MODES = "enabled_modes"
         private const val KEY_APP_SORT_ORDER = "app_sort_order"
-        private const val KEY_USAGE_STATS_PERMISSION_PROMPTED = "usage_stats_permission_prompted"
+        internal const val KEY_USAGE_STATS_PERMISSION_PROMPTED = "usage_stats_permission_prompted"
         private const val KEY_BACKGROUND_BLUR_ENABLED = "background_blur_enabled"
         private const val KEY_BLUR_LEVEL = "blur_level"
         private const val KEY_MAGIC_WORDS = "magic_words"
         private const val KEY_APP_SHORTCUTS = "app_shortcuts"
         private const val KEY_CUSTOM_GESTURES = "custom_gestures"
-        private const val KEY_APP_LANGUAGE = "app_language"
-        private const val KEY_CURRENCY_RATES_JSON = "currency_rates_json"
-        private const val KEY_CURRENCY_RATES_BASE = "currency_rates_base"
-        private const val KEY_CURRENCY_RATES_TIMESTAMP = "currency_rates_timestamp"
+        internal const val KEY_APP_LANGUAGE = "app_language"
+        internal const val KEY_CURRENCY_RATES_JSON = "currency_rates_json"
+        internal const val KEY_CURRENCY_RATES_BASE = "currency_rates_base"
+        internal const val KEY_CURRENCY_RATES_TIMESTAMP = "currency_rates_timestamp"
         private const val KEY_ENABLED_CONVERSION_CATEGORIES = "enabled_conversion_categories"
         private const val KEY_TIMEZONE_CATEGORY_MIGRATED = "timezone_category_migrated"
         private const val KEY_ICON_PACK = "icon_pack"

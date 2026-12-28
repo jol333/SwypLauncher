@@ -194,7 +194,7 @@ private class StoryPreferences(real: PreferencesRepository) : PreferencesReposit
     override fun hasShownHandwritingInitToast() = true
     override fun setHandwritingInitToastShown() = Unit
     override fun hasDownloadedHandwritingModel() = true
-    override fun setHandwritingModelDownloaded() = Unit
+    override fun setHandwritingModelDownloaded(downloaded: Boolean) = Unit
     override fun hasPromptedForUsageStatsPermission() = true
     override fun setUsageStatsPermissionPrompted() = Unit
     override fun isAutoOpenSingleResultEnabled() = false

@@ -1,17 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-   Controls Auto Backup (cloud) and device-to-device transfer on API 31+.
-   The launcher's preferences hold privacy-sensitive data (the biometric-gated
-   hidden-apps list) and behavioral data (per-app usage stats), so these stores are
-   excluded from any off-device copy. backup_rules.xml mirrors this for the legacy path.
+   What Android's own backup (cloud) and phone-to-phone transfer take along: the settings file and
+   nothing else. Left out on purpose: how often apps are opened (datastore/), and ML Kit's and
+   WorkManager's files, which are only valid on the phone they were made on. The same rules decide
+   what is accepted on a restore. See SettingsStore for what happens to the settings afterwards.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="sharedpref" path="swyplauncher_prefs.xml" />
-        <exclude domain="file" path="datastore/" />
+        <include domain="sharedpref" path="swyplauncher_prefs.xml" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="swyplauncher_prefs.xml" />
-        <exclude domain="file" path="datastore/" />
+        <include domain="sharedpref" path="swyplauncher_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>

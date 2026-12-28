@@ -154,8 +154,38 @@ class MLKitDataSource @Inject constructor(
             if (digitalInkRecognizer == null && preferencesRepository.hasDownloadedHandwritingModel()) {
                 initializeDigitalInkRecognizer()
             }
-            recognizeHandwritingInternal(strokes)
+            val result = recognizeHandwritingInternal(strokes)
+            if (result.isSuccess || !isMarkedModelMissing()) return@withContext result
+
+            // The mark came without its model, as with app data copied by a root backup app
+            preferencesRepository.setHandwritingModelDownloaded(false)
+            closeDigitalInkRecognizer()
+            initializeDigitalInkRecognizer().fold(
+                onSuccess = { recognizeHandwritingInternal(strokes) },
+                onFailure = { Result.failure(it) }
+            )
         }
+
+    /** True only when the handwriting model is certainly not on this phone although it is marked as downloaded. */
+    private suspend fun isMarkedModelMissing(): Boolean {
+        if (!preferencesRepository.hasDownloadedHandwritingModel()) return false
+        return suspendCancellableCoroutine { continuation ->
+            try {
+                MlKitInitializer.ensureInitialized(context)
+                val model = DigitalInkRecognitionModelIdentifier.fromLanguageTag("en-US")
+                    ?.let { DigitalInkRecognitionModel.builder(it).build() }
+                if (model == null) {
+                    continuation.resume(false)
+                    return@suspendCancellableCoroutine
+                }
+                com.google.mlkit.common.model.RemoteModelManager.getInstance().isModelDownloaded(model)
+                    .addOnSuccessListener { continuation.resume(!it) }
+                    .addOnFailureListener { continuation.resume(false) }
+            } catch (e: Exception) {
+                if (continuation.isActive) continuation.resume(false)
+            }
+        }
+    }
 
     private suspend fun recognizeHandwritingInternal(strokes: List<InkStroke>): Result<String> =
         suspendCancellableCoroutine { continuation ->
@@ -300,6 +330,11 @@ class MLKitDataSource @Inject constructor(
     }
 
     override fun cleanup() {
+        closeDigitalInkRecognizer()
+        stopSpeechRecognition()
+    }
+
+    private fun closeDigitalInkRecognizer() {
         try {
             digitalInkRecognizer?.close()
         } catch (e: Exception) {
@@ -307,7 +342,6 @@ class MLKitDataSource @Inject constructor(
         } finally {
             digitalInkRecognizer = null
         }
-        stopSpeechRecognition()
     }
 }
 
