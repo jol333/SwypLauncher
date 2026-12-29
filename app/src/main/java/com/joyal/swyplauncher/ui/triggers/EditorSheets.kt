@@ -26,6 +26,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.joyal.swyplauncher.R
@@ -97,6 +100,7 @@ internal fun ItemSheet(viewModel: TriggersViewModel, target: LaunchTarget, onCha
                     else -> targetSubtitle(target)
                 }
                 if (detail.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
                     Text(detail, style = BentoTypography.bodyMedium, color = BentoColors.TextLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -107,14 +111,21 @@ internal fun ItemSheet(viewModel: TriggersViewModel, target: LaunchTarget, onCha
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(BentoColors.Attention.copy(alpha = 0.12f)).padding(16.dp)
             ) {
-                Text(text.title, style = BentoTypography.labelButton, color = BentoColors.Attention)
+                // Only the button is yellow: a title in its color looked like something to tap as well
+                Text(text.title, style = BentoTypography.labelButton, color = Color.White)
+                Spacer(Modifier.height(6.dp))
                 Text(text.help, style = BentoTypography.bodyMedium, color = BentoColors.TextSecondary)
-                // "Try again" and "choose another" are right below
+                // "Try it" and "Change" are right below
                 if (problem.fix != TargetFix.CHANGE && problem.fix != TargetFix.RETRY) {
-                    TextButton(
+                    Spacer(Modifier.height(16.dp))
+                    Button(
                         onClick = { context.runFix(target, problem, onChange) { viewModel.tryTarget(target) } },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                    ) { Text(text.action, color = BentoColors.Attention) }
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = BentoColors.Attention.copy(alpha = 0.16f), contentColor = BentoColors.Attention
+                        ),
+                        // Tall enough to touch by itself: a lower one gets invisible space around it, uneven with the padding
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text(text.action, style = BentoTypography.labelButton, textAlign = TextAlign.Center) }
                 }
             }
         }
