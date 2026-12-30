@@ -755,8 +755,6 @@ private fun SearchActionButton(
  * inline. Loading state stays with the caller (each wraps this differently).
  *
  * @param query the text to display/search with (recognized text, search query or transcription)
- * @param hideSearchQuery the query passed to [LauncherViewModel.hideApp]; differs from [query]
- *   for voice, which hides using cleaned-up spoken text
  * @param appsToShow apps to render alongside [smartApps] (all apps when not searching)
  * @param loadAllAppsOnOpen user preference; when false the full list is deferred on open
  * @param allAppsRevealed whether the user has already revealed the full list this session
@@ -765,7 +763,6 @@ private fun SearchActionButton(
 @Composable
 fun SearchModeResults(
     query: String,
-    hideSearchQuery: String,
     calculatorResult: String?,
     currencyResult: CurrencyResultState?,
     unitResult: UnitResultState?,
@@ -875,7 +872,7 @@ fun SearchModeResults(
                     onDismiss()
                 },
                 onHideApp = { app ->
-                    launcherViewModel.hideApp(app.getIdentifier(), launcherMode, hideSearchQuery)
+                    launcherViewModel.hideApp(app.getIdentifier())
                 },
                 onAddShortcut = onAddShortcut,
                 onAddGesture = onAddGesture,

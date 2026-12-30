@@ -63,16 +63,19 @@ fun InteractiveUnitConverter(
     val escapedDecimal = remember(decimalSep) { Regex.escape(decimalSep.toString()) }
     val numberRegex = remember(escapedDecimal) { Regex("^-?\\d*$escapedDecimal?\\d*$") }
 
-    var sourceText by remember { mutableStateOf(UnitUtil.formatValue(state.sourceAmount, state.fromId)) }
-    var targetText by remember { mutableStateOf(state.targetAmount?.let { UnitUtil.formatValue(it, state.toId) } ?: "") }
+    // As it would be typed here, so that it can be edited: formatValue always writes a dot
+    fun format(value: Double, id: String) = UnitUtil.formatValue(value, id).replace('.', decimalSep)
+
+    var sourceText by remember { mutableStateOf(format(state.sourceAmount, state.fromId)) }
+    var targetText by remember { mutableStateOf(state.targetAmount?.let { format(it, state.toId) } ?: "") }
     var isSourceFocused by remember { mutableStateOf(false) }
     var isTargetFocused by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.sourceAmount, state.fromId) {
-        if (!isSourceFocused) sourceText = UnitUtil.formatValue(state.sourceAmount, state.fromId)
+        if (!isSourceFocused) sourceText = format(state.sourceAmount, state.fromId)
     }
     LaunchedEffect(state.targetAmount, state.toId) {
-        if (!isTargetFocused) targetText = state.targetAmount?.let { UnitUtil.formatValue(it, state.toId) } ?: ""
+        if (!isTargetFocused) targetText = state.targetAmount?.let { format(it, state.toId) } ?: ""
     }
 
     val isNumeral = remember(state.category) { UnitData.byId(state.fromId)?.radix != null }

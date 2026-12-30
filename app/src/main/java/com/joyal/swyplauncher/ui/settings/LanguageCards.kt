@@ -1,5 +1,6 @@
 package com.joyal.swyplauncher.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -21,8 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,9 +62,7 @@ fun LanguageCard(
                 color = BentoColors.BorderLight,
                 shape = RoundedCornerShape(24.dp)
             )
-            .pointerInput(Unit) {
-                detectTapGestures { onClick() }
-            }
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(24.dp)
     ) {
         LanguageCardContent(currentLanguage = currentLanguage)

@@ -10,6 +10,7 @@ import com.joyal.swyplauncher.R
 import android.content.Context
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -91,69 +92,59 @@ class VoiceViewModel @Inject constructor(
                                         isListening = true
                                     )
                                 }
-                                
-                                // Break out of collect to restart recognition
-                                return@collect
                             }
 
                             is SpeechRecognitionResult.Error -> {
                                 shouldContinueListening = false
-                                val userFriendlyMessage = getUserFriendlyErrorMessage(result.message)
+                                // Silence after something was understood is just the end of it
+                                val isDone = baseTranscription.isNotEmpty() &&
+                                    (result.message == R.string.voice_error_no_speech ||
+                                        result.message == R.string.voice_error_no_match)
                                 _uiState.update {
                                     it.copy(
                                         isListening = false,
-                                        recognitionResult = RecognitionResult.Error(userFriendlyMessage)
+                                        recognitionResult = if (isDone) RecognitionResult.Success(it.transcription)
+                                        else RecognitionResult.Error(context.getString(result.message))
                                     )
                                 }
-                                return@collect
                             }
 
-                            is SpeechRecognitionResult.EndOfSpeech -> {
-                                // Break out of collect to restart recognition
-                                return@collect
-                            }
+                            // Its result or error is still to come
+                            is SpeechRecognitionResult.EndOfSpeech -> Unit
                         }
                     }
-                    
-                    // Small delay before restarting
+
+                    // Listens on for more words; a small delay before restarting
                     if (shouldContinueListening) {
                         kotlinx.coroutines.delay(200)
                     }
+                } catch (e: CancellationException) {
+                    throw e // stopListening or a newer start has already set the state
                 } catch (e: Exception) {
                     // Handle any exceptions and stop listening
                     shouldContinueListening = false
-                    val userFriendlyMessage = getUserFriendlyErrorMessage(e.message)
                     _uiState.update {
-                        it.copy(
-                            isListening = false,
-                            recognitionResult = RecognitionResult.Error(userFriendlyMessage)
-                        )
+                        it.copy(isListening = false, recognitionResult = stoppedResult())
                     }
                 }
             }
         }
     }
-    
-    private fun getUserFriendlyErrorMessage(technicalMessage: String?): String {
-        return when {
-            technicalMessage == null -> context.getString(R.string.voice_error_stopped)
-            technicalMessage.contains("cancelled", ignoreCase = true) -> context.getString(R.string.voice_error_stopped)
-            technicalMessage.contains("timeout", ignoreCase = true) -> context.getString(R.string.voice_error_no_speech)
-            technicalMessage.contains("network", ignoreCase = true) -> context.getString(R.string.voice_error_network)
-            technicalMessage.contains("permission", ignoreCase = true) -> context.getString(R.string.voice_error_permission)
-            technicalMessage.contains("busy", ignoreCase = true) -> context.getString(R.string.voice_error_busy)
-            technicalMessage.contains("not available", ignoreCase = true) -> context.getString(R.string.voice_error_not_available)
-            technicalMessage.contains("no match", ignoreCase = true) -> context.getString(R.string.voice_error_no_match)
-            else -> context.getString(R.string.voice_error_stopped)
-        }
-    }
+
+    private fun stoppedResult() = RecognitionResult.Error(context.getString(R.string.voice_error_stopped))
 
     fun stopListening() {
         shouldContinueListening = false
+        val wasListening = recognitionJob?.isActive == true
         recognitionJob?.cancel()
         recognitionJob = null
         recognizeSpeechUseCase.stopRecognition()
-        _uiState.update { it.copy(isListening = false) }
+        _uiState.update {
+            it.copy(
+                isListening = false,
+                recognitionResult = if (wasListening) stoppedResult() else it.recognitionResult
+            )
+        }
     }
 
     fun clearTranscription() {

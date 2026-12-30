@@ -22,8 +22,8 @@ internal class NumberCommaTransformation(locale: Locale) : VisualTransformation 
             OffsetMapping.Identity
         )
 
-        // Split by standard dot since our internal state always uses dot.
-        val parts = original.split(".")
+        // The text uses the locale's own decimal separator, typed or converted (see the converters)
+        val parts = original.split(decimalSeparator)
         val intPart = parts[0]
         val decPart = if (parts.size > 1) decimalSeparator.toString() + parts[1] else ""
 

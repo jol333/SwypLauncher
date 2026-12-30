@@ -56,6 +56,8 @@ import com.joyal.swyplauncher.ui.welcome.sheetDemoConverter
 import com.joyal.swyplauncher.util.CurrencyData
 import com.joyal.swyplauncher.util.UnitUtil
 import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
 @Composable
 fun InteractiveCurrencyConverter(
@@ -71,10 +73,10 @@ fun InteractiveCurrencyConverter(
     val numberRegex = remember(escapedDecimal) { Regex("^-?\\d*$escapedDecimal?\\d*$") }
 
     var sourceText by remember {
-        mutableStateOf(formatForEditing(state.sourceAmount, state.fromCode))
+        mutableStateOf(formatForEditing(state.sourceAmount, state.fromCode, decimalSep))
     }
     var targetText by remember {
-        mutableStateOf(state.targetAmount?.let { formatForEditing(it, state.toCode) } ?: "")
+        mutableStateOf(state.targetAmount?.let { formatForEditing(it, state.toCode, decimalSep) } ?: "")
     }
 
     var isSourceFocused by remember { mutableStateOf(false) }
@@ -82,13 +84,13 @@ fun InteractiveCurrencyConverter(
 
     LaunchedEffect(state.sourceAmount, state.fromCode) {
         if (!isSourceFocused) {
-            sourceText = formatForEditing(state.sourceAmount, state.fromCode)
+            sourceText = formatForEditing(state.sourceAmount, state.fromCode, decimalSep)
         }
     }
 
     LaunchedEffect(state.targetAmount, state.toCode) {
         if (!isTargetFocused) {
-            targetText = state.targetAmount?.let { formatForEditing(it, state.toCode) } ?: ""
+            targetText = state.targetAmount?.let { formatForEditing(it, state.toCode, decimalSep) } ?: ""
         }
     }
 
@@ -320,13 +322,14 @@ private fun CurrencyDropdown(
     }
 }
 
-private fun formatForEditing(value: Double, currencyCode: String): String {
+/** As it would be typed, with the [decimalSep] the field accepts, whatever language the app is in. */
+private fun formatForEditing(value: Double, currencyCode: String, decimalSep: Char): String {
     val crypto = listOf("BTC", "ETH", "BNB")
     val maxDecimals = if (crypto.contains(currencyCode.uppercase())) 6 else 2
 
     val pattern = if (maxDecimals == 6) "0.######" else "0.##"
-    val format = DecimalFormat(pattern)
+    val format = DecimalFormat(pattern, DecimalFormatSymbols(Locale.ROOT))
     format.isGroupingUsed = false
 
-    return format.format(value)
+    return format.format(value).replace('.', decimalSep)
 }

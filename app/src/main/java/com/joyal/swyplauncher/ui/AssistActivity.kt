@@ -163,6 +163,7 @@ import kotlin.math.roundToInt
 @AndroidEntryPoint
 class AssistActivity : AppCompatActivity() {
     private val prewarmLauncherViewModel: LauncherViewModel by viewModels()
+    private val modeViewModel: ModeViewModel by viewModels()
     private var hasResumedOnce = false
 
     @Inject
@@ -205,12 +206,11 @@ class AssistActivity : AppCompatActivity() {
             setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         }
 
-        // Get the initial mode from intent extra (for app shortcuts)
-        val initialModeString = intent?.getStringExtra("launcher_mode")
-        val initialMode = try {
-            initialModeString?.let { LauncherMode.valueOf(it) }
-        } catch (e: IllegalArgumentException) {
-            null
+        // The mode asked for by the widget or a launcher shortcut, before the first frame: the sheet
+        // opens in it instead of sliding there. Not again after a rotation, which keeps the mode in use.
+        if (savedInstanceState == null) {
+            val requestedMode = intent?.getStringExtra("launcher_mode")
+            LauncherMode.entries.find { it.name == requestedMode }?.let(modeViewModel::setMode)
         }
 
         setContent {
@@ -269,8 +269,7 @@ class AssistActivity : AppCompatActivity() {
                         iconPackRepository = iconPackRepository,
                         iconPicker = iconPicker,
                         appSelection = appSelection,
-                        menuStage = menuStage,
-                        initialMode = initialMode
+                        menuStage = menuStage
                     )
                 }
             }
@@ -326,7 +325,6 @@ fun AssistantScreen(
     iconPicker: AppIconPicker,
     appSelection: AppSelectionState,
     menuStage: ContextMenuStage,
-    initialMode: LauncherMode? = null,
     launcherViewModel: LauncherViewModel = hiltViewModel(),
     modeViewModel: ModeViewModel = hiltViewModel()
 ) {
@@ -348,13 +346,6 @@ fun AssistantScreen(
     val newFor = { ids: Set<String> -> TriggerEditorRequest.New(ids.map { LaunchTarget.App(it) }) }
     val onMagicWord = { ids: Set<String> -> onNewTrigger(TriggerKind.WORD, newFor(ids)) }
     val onGesture = { ids: Set<String> -> onNewTrigger(TriggerKind.GESTURE, newFor(ids)) }
-
-    // Set initial mode if provided (from app shortcut)
-    LaunchedEffect(initialMode) {
-        if (initialMode != null) {
-            modeViewModel.setMode(initialMode)
-        }
-    }
 
     val blurEnabled = rememberEffectiveBlurEnabled(preferencesRepository)
     SideEffect { menuStage.isGlass = blurEnabled }

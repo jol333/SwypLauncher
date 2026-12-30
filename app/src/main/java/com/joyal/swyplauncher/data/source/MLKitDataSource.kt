@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import androidx.annotation.StringRes
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognition
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModel
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModelIdentifier
@@ -228,9 +229,10 @@ class MLKitDataSource @Inject constructor(
             }
         }
 
+    /** One session of listening: ends by itself after its result or an error. */
     override fun startSpeechRecognition(): Flow<SpeechRecognitionResult> = callbackFlow {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            trySend(SpeechRecognitionResult.Error("Speech recognition not available"))
+            trySend(SpeechRecognitionResult.Error(R.string.voice_error_not_available))
             close()
             return@callbackFlow
         }
@@ -258,26 +260,26 @@ class MLKitDataSource @Inject constructor(
             }
 
             override fun onError(error: Int) {
-                val errorMessage = when (error) {
-                    SpeechRecognizer.ERROR_AUDIO -> "Audio recording error"
-                    SpeechRecognizer.ERROR_CLIENT -> "Client side error"
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Insufficient permissions"
-                    SpeechRecognizer.ERROR_NETWORK -> "Network error"
-                    SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Network timeout"
-                    SpeechRecognizer.ERROR_NO_MATCH -> "No match found"
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Recognition service busy"
-                    SpeechRecognizer.ERROR_SERVER -> "Server error"
-                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech input"
-                    else -> "Unknown error"
+                val message = when (error) {
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> R.string.voice_error_permission
+                    SpeechRecognizer.ERROR_NETWORK,
+                    SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> R.string.voice_error_network
+                    SpeechRecognizer.ERROR_NO_MATCH -> R.string.voice_error_no_match
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> R.string.voice_error_busy
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.voice_error_no_speech
+                    else -> R.string.voice_error_stopped
                 }
-                trySend(SpeechRecognitionResult.Error(errorMessage))
+                trySend(SpeechRecognitionResult.Error(message))
+                close()
             }
 
             override fun onResults(results: Bundle?) {
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                if (!matches.isNullOrEmpty()) {
-                    trySend(SpeechRecognitionResult.Success(matches[0]))
-                }
+                trySend(
+                    if (matches.isNullOrEmpty()) SpeechRecognitionResult.Error(R.string.voice_error_no_match)
+                    else SpeechRecognitionResult.Success(matches[0])
+                )
+                close()
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
@@ -351,5 +353,5 @@ sealed class SpeechRecognitionResult {
     data object EndOfSpeech : SpeechRecognitionResult()
     data class PartialResult(val text: String) : SpeechRecognitionResult()
     data class Success(val text: String) : SpeechRecognitionResult()
-    data class Error(val message: String) : SpeechRecognitionResult()
+    data class Error(@param:StringRes val message: Int) : SpeechRecognitionResult()
 }

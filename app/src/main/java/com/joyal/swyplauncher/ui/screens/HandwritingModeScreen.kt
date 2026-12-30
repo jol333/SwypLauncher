@@ -657,7 +657,6 @@ fun HandwritingModeScreen(
         } else {
             SearchModeResults(
                 query = handwritingState.recognizedText,
-                hideSearchQuery = handwritingState.recognizedText,
                 calculatorResult = launcherState.handwritingCalculatorResult,
                 currencyResult = launcherState.handwritingCurrencyResult,
                 unitResult = launcherState.handwritingUnitResult,

@@ -299,7 +299,8 @@ class AppDataSource @Inject constructor(
         }
     }
 
-    private val appChangesFlow = kotlinx.coroutines.flow.MutableSharedFlow<AppChangeEvent>(extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+    // Room for many apps updating at once: each event names a package the icon pack sync must see
+    private val appChangesFlow = kotlinx.coroutines.flow.MutableSharedFlow<AppChangeEvent>(extraBufferCapacity = 64, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
 
     init {
         val receiver = object : BroadcastReceiver() {

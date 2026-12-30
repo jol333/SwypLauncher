@@ -455,7 +455,6 @@ fun VoiceModeScreen(
                         if (voiceState.transcription.isEmpty()) launcherState.apps else launcherState.voiceFilteredApps
                     SearchModeResults(
                         query = voiceState.transcription,
-                        hideSearchQuery = cleanupSpokenText(voiceState.transcription),
                         calculatorResult = launcherState.voiceCalculatorResult,
                         currencyResult = launcherState.voiceCurrencyResult,
                         unitResult = launcherState.voiceUnitResult,

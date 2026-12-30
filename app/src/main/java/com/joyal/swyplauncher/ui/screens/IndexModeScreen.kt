@@ -60,7 +60,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joyal.swyplauncher.domain.model.AppInfo
-import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.ui.util.combineAppListsWithHeaders
 import com.joyal.swyplauncher.ui.viewmodel.IndexViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
@@ -200,13 +199,7 @@ fun IndexModeScreen(
                             launcherViewModel.launchApp(app.packageName, app.activityName)
                             onDismiss()
                         },
-                        onHideApp = { app, letter ->
-                            launcherViewModel.hideApp(
-                                app.getIdentifier(),
-                                LauncherMode.INDEX,
-                                letter.toString()
-                            )
-                        },
+                        onHideApp = { app -> launcherViewModel.hideApp(app.getIdentifier()) },
                         onCollapse = {
                             indexViewModel.reset()
                             launcherViewModel.resetFilterIndex()
@@ -339,11 +332,7 @@ fun IndexModeScreen(
                             onDismiss()
                         },
                         onHideApp = { app ->
-                            launcherViewModel.hideApp(
-                                app.getIdentifier(),
-                                LauncherMode.INDEX,
-                                selectedLetter?.toString() ?: ""
-                            )
+                            launcherViewModel.hideApp(app.getIdentifier())
                             // Reset to grid view if no apps left after hiding
                             if (isExpanded && launcherState.indexFilteredApps.size == 1) {
                                 indexViewModel.reset()
@@ -450,7 +439,7 @@ private fun IndexLetterPager(
     newlyInstalledAppPackage: String?,
     onLetterSettled: (Char) -> Unit,
     onLaunchApp: (AppInfo) -> Unit,
-    onHideApp: (AppInfo, Char) -> Unit,
+    onHideApp: (AppInfo) -> Unit,
     onCollapse: () -> Unit,
     onAddShortcut: ((String) -> Unit)?
 ) {
@@ -552,7 +541,7 @@ private fun IndexLetterPager(
                 onHideApp = { app ->
                     // Hiding the last app for this letter empties the page; fall back to the grid.
                     val wasLastForLetter = (filteredAppsByLetter[letter]?.size ?: 0) <= 1
-                    onHideApp(app, letter)
+                    onHideApp(app)
                     if (wasLastForLetter) onCollapse()
                 },
                 onAddShortcut = onAddShortcut,

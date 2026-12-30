@@ -234,7 +234,6 @@ fun KeyboardModeScreen(
                     if (searchQuery.isEmpty()) launcherState.apps else launcherState.keyboardFilteredApps
                 SearchModeResults(
                     query = searchQuery,
-                    hideSearchQuery = searchQuery,
                     calculatorResult = launcherState.keyboardCalculatorResult,
                     currencyResult = launcherState.keyboardCurrencyResult,
                     unitResult = launcherState.keyboardUnitResult,
