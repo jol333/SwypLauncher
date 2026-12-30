@@ -150,12 +150,12 @@ private fun LinkTargetIcon(target: LaunchTarget.Link, size: Dp, shape: Shape) {
     }
 }
 
-/** The app of a messenger; null for the ways that open whatever app the phone uses for them. */
+/** The app of a messenger; null where the system asks, or opens whatever app the phone uses. */
 @Composable
 private fun rememberMessenger(action: ContactAction): AppInfo? {
     val loader = LocalTargetLoader.current
     val app by produceState<AppInfo?>(null, action, loader) {
-        value = action.packages.firstNotNullOfOrNull { loader?.findApp(it) }
+        value = loader?.findMessenger(action)
     }
     return app
 }

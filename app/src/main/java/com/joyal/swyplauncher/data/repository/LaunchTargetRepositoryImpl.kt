@@ -291,10 +291,27 @@ class LaunchTargetRepositoryImpl @Inject constructor(
     private fun isUsable(packageName: String): Boolean =
         runCatching { packageManager.getApplicationInfo(packageName, 0).enabled }.getOrDefault(false)
 
+    /** The installed apps for a messenger: the ones it names, best first, then its unofficial clients. */
+    private fun messengerApps(action: ContactAction): List<String> {
+        val clients = action.clientLink?.let { query(linkIntent(it)) }.orEmpty().map { it.activityInfo.packageName }
+        return (action.packages.filter(::isUsable) + clients).distinct()
+    }
+
+    /**
+     * The app to open a messenger with: the user's default for its links, else the best one it
+     * names. Null when only the user can tell (several unofficial clients): the system then asks.
+     */
+    private fun messengerFor(action: ContactAction): String? =
+        action.clientLink?.let { defaultHandler(linkIntent(it)) } ?: action.packages.firstOrNull(::isUsable)
+
+    override suspend fun findMessenger(action: ContactAction): String? = withContext(Dispatchers.IO) {
+        runCatching { messengerFor(action) }.getOrNull()
+    }
+
     /** The intents to try for [contact], best first. */
     private fun contactIntents(contact: LaunchTarget.Contact): List<Intent> {
         val digits = contact.e164.orEmpty().filter { it.isDigit() }
-        val packageName = contact.action.packages.firstOrNull(::isUsable)
+        val packageName = messengerFor(contact.action)
         fun view(uri: String) = Intent(Intent.ACTION_VIEW, uri.toUri()).setPackage(packageName)
         return when (contact.action) {
             // fromParts escapes the "#" of numbers like *123#
@@ -318,7 +335,7 @@ class LaunchTargetRepositoryImpl @Inject constructor(
         if (action.isMessenger) {
             val packages = action.packages
             return when {
-                packages.any(::isUsable) -> null
+                messengerApps(action).isNotEmpty() -> null
                 else -> {
                     val disabled = packages.firstNotNullOfOrNull { pkg ->
                         appProblem(pkg, null)?.takeIf { it.kind == Kind.APP_DISABLED }
@@ -342,9 +359,9 @@ class LaunchTargetRepositoryImpl @Inject constructor(
 
     override suspend fun availableContactActions(): List<ContactAction> = withContext(Dispatchers.IO) {
         ContactAction.entries.filter { action ->
-            if (action.isMessenger) action.packages.any(::isUsable)
-            else runCatching {
-                contactIntents(LaunchTarget.Contact("", "123", null, action)).any { query(it).isNotEmpty() }
+            runCatching {
+                if (action.isMessenger) messengerApps(action).isNotEmpty()
+                else contactIntents(LaunchTarget.Contact("", "123", null, action)).any { query(it).isNotEmpty() }
             }.getOrDefault(false)
         }
     }

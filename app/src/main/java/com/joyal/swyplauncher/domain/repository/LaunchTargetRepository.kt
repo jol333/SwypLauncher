@@ -45,6 +45,12 @@ interface LaunchTargetRepository {
     /** The ways to reach a phone number that this phone has an app for. */
     suspend fun availableContactActions(): List<ContactAction>
 
+    /**
+     * The app a messenger's [action] opens. Null when there is none, when the system will ask
+     * which of several to use, and for the ways that aren't messengers.
+     */
+    suspend fun findMessenger(action: ContactAction): String?
+
     /** Takes lasting access to a file picked in the system file picker. */
     suspend fun keepPickedFile(uri: Uri): PickedFile
 

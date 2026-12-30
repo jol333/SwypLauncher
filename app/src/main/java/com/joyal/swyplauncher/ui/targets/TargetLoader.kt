@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.joyal.swyplauncher.domain.model.AppInfo
+import com.joyal.swyplauncher.domain.model.ContactAction
 import com.joyal.swyplauncher.domain.model.LaunchTarget
 import com.joyal.swyplauncher.domain.model.ShortcutIcon
 import com.joyal.swyplauncher.domain.model.TargetProblem
@@ -20,6 +21,8 @@ class TargetLoader(
     suspend fun findApp(target: LaunchTarget.App): AppInfo? = runCatching { targets.findApp(target) }.getOrNull()
 
     suspend fun findApp(packageName: String): AppInfo? = findApp(LaunchTarget.App(packageName))
+
+    suspend fun findMessenger(action: ContactAction): AppInfo? = targets.findMessenger(action)?.let { findApp(it) }
 
     suspend fun shortcutIcon(target: LaunchTarget.Shortcut): ShortcutIcon? =
         runCatching { shortcuts.getIcon(target.toSearchItem()) }.getOrNull()

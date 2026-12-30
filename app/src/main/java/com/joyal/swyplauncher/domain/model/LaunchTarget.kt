@@ -79,20 +79,29 @@ sealed interface LaunchTarget {
     }
 }
 
-/** [id] is stored; never change it. [packages] are a messenger's app and its variants, best first. */
-enum class ContactAction(val id: String, val packages: List<String> = emptyList()) {
+/**
+ * [id] is stored; never change it. [packages] are a messenger's app and its variants, best first.
+ * Any other app that opens [clientLink] is one of its unofficial clients, and does just as well.
+ */
+enum class ContactAction(
+    val id: String,
+    val packages: List<String> = emptyList(),
+    val clientLink: String? = null
+) {
     CALL("call"),
     MESSAGE("message"),
     WHATSAPP("whatsapp", listOf("com.whatsapp")),
     WHATSAPP_BUSINESS("whatsapp_business", listOf("com.whatsapp.w4b")),
 
-    // Google Play, telegram.org, beta, and Telegram X
+    // Google Play, telegram.org, beta, and Telegram X. There are too many others to list (Plus
+    // Messenger, Nagram, Forkgram…), but all of them open tg: links
     TELEGRAM(
         "telegram",
         listOf(
             "org.telegram.messenger", "org.telegram.messenger.web",
             "org.telegram.messenger.beta", "org.thunderdog.challegram"
-        )
+        ),
+        clientLink = "tg://resolve"
     );
 
     /** Opened with the full international number, unlike the dialer and the messages app. */
