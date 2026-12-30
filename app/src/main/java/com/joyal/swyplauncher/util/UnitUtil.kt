@@ -130,7 +130,7 @@ object UnitUtil {
     // Bare single letter (e.g. "m","f"): must stand alone — avoids hijacking "3d", "5k"
     private fun String.containsUnit(token: String): Boolean =
         if (token.length == 1 && token[0].isLetter()) {
-            Regex("(?<![\\p{L}\\d])${Regex.escape(token)}(?![\\p{L}\\d])").containsMatchIn(this)
+            indexOfWord(token) { it.isLetterOrDigit() } >= 0
         } else containsToken(token)
 
     // International large-number scale words (threshold to string resource)

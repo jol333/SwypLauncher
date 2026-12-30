@@ -117,7 +117,7 @@ object TimeZoneUtil {
         if (refs.isEmpty()) return null
 
         val time = findTime(text)
-        val hasAbbrev = abbrevRegexes.any { it.containsMatchIn(text) }
+        val hasAbbrev = intentAbbrevs.any { text.indexOfWord(it) >= 0 }
         val hasTimeIntent = time != null ||
             nowRegex.containsMatchIn(text) ||
             timeWordRegex.containsMatchIn(text) ||
@@ -147,10 +147,11 @@ object TimeZoneUtil {
 
     // Pure-alpha abbreviation tokens (IST/EST/GMT…) that imply a time query — excluding
     // homographs in [intentDenylist] (e.g. "gst") which still resolve as references.
-    private val abbrevRegexes: List<Regex> by lazy {
+    private val intentAbbrevs: List<String> by lazy {
         TimeZoneData.zoneTokens
-            .filter { it.cityOverride == null && it.token.all { c -> c.isLetter() } && it.token !in intentDenylist }
-            .mapNotNull { compileToken(it.token) }
+            .filter { it.cityOverride == null }
+            .map { it.token }
+            .filter { it.isNotEmpty() && it.all { c -> c.isLetter() } && it !in intentDenylist }
     }
 
     /** The home country's popular clock format, as a concrete force-preference. */
@@ -225,15 +226,15 @@ object TimeZoneUtil {
         val matches = ArrayList<RefMatch>()
         val consumed = BooleanArray(text.length)
 
-        for (tok in compiledIndex) {
-            for (m in tok.regex.findAll(text)) {
-                val s = m.range.first
-                val e = m.range.last
-                var clash = false
-                for (i in s..e) if (consumed[i]) { clash = true; break }
-                if (clash) continue
-                for (i in s..e) consumed[i] = true
-                matches.add(RefMatch(tok.ref, s, e))
+        for ((token, ref) in tokenIndex) {
+            var s = text.indexOfWord(token)
+            while (s >= 0) {
+                val e = s + token.length - 1
+                if ((s..e).none { consumed[it] }) {
+                    for (i in s..e) consumed[i] = true
+                    matches.add(RefMatch(ref, s, e))
+                }
+                s = text.indexOfWord(token, from = e + 1)
             }
         }
         // Keep first occurrence of each distinct resolved zone-set, in reading order.
@@ -241,11 +242,9 @@ object TimeZoneUtil {
             .distinctBy { zoneIds(it.ref) }
     }
 
-    private class Tok(val regex: Regex, val ref: Ref)
-
     // token -> Ref, longest first so "united states of america" wins over "america".
-    // Precompiled (immutable) so concurrent mode parsers can share it safely.
-    private val compiledIndex: List<Tok> by lazy {
+    // Tokens may hold punctuation, like "u.s.", and match between any two non-letters.
+    private val tokenIndex: List<Pair<String, Ref>> by lazy {
         val list = ArrayList<Pair<String, Ref>>()
         for (c in TimeZoneData.countries) {
             for (a in c.aliases) list.add(a to Ref.CountryRef(c.iso))
@@ -253,14 +252,8 @@ object TimeZoneUtil {
         for (z in TimeZoneData.zoneTokens) {
             list.add(z.token to Ref.ZoneRef(z.zoneId, z.country))
         }
-        list.sortedByDescending { it.first.length }
-            .mapNotNull { (t, r) -> compileToken(t)?.let { Tok(it, r) } }
+        list.filter { it.first.isNotBlank() }.sortedByDescending { it.first.length }
     }
-
-    // Word-edge match; allows trailing punctuation in tokens like "u.s.".
-    private fun compileToken(token: String): Regex? =
-        if (token.isBlank()) null
-        else Regex("(?<![\\p{L}])${Regex.escape(token)}(?![\\p{L}])")
 
     // Spoken-time normalization for voice mode: "three pm" → "3 pm", "five thirty" → "5:30",
     // "quarter to six" → "5:45". Only fires next to an explicit time cue, so ordinary words

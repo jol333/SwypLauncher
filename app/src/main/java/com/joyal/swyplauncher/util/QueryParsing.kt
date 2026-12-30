@@ -32,9 +32,28 @@ internal fun findAmount(part: String): Double? =
 /** contains() for a [token] of a lowercase query: one made of letters only matches as a whole word. */
 internal fun String.containsToken(token: String): Boolean = when {
     token.isEmpty() -> false
-    token.all { it.isLetter() || it.isWhitespace() } ->
-        Regex("(?<![\\p{L}])${Regex.escape(token)}(?![\\p{L}])").containsMatchIn(this)
+    token.all { it.isLetter() || it.isWhitespace() } -> indexOfWord(token) >= 0
     else -> contains(token)
+}
+
+/**
+ * Where [token] first stands on its own at or after [from], or -1: not right beside a character that
+ * [joins] it to a longer word (a letter, unless said otherwise). Compared as plain text and not with
+ * a Regex: every search goes through the hundreds of names the converters know, and building that
+ * many patterns took longer than the search itself.
+ */
+internal inline fun String.indexOfWord(
+    token: String,
+    from: Int = 0,
+    joins: (Char) -> Boolean = { it.isLetter() }
+): Int {
+    var start = indexOf(token, from)
+    while (start >= 0) {
+        val end = start + token.length
+        if ((start == 0 || !joins(this[start - 1])) && (end == length || !joins(this[end]))) return start
+        start = indexOf(token, start + 1)
+    }
+    return -1
 }
 
 /** ISO codes of the SIM's country, then of the network the phone is on; what is unknown is left out. */
