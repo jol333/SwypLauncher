@@ -14,6 +14,7 @@ import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.domain.repository.ShortcutSearchRepository
 import com.joyal.swyplauncher.util.isAssistantRoleHeld
 import com.joyal.swyplauncher.util.isBitmapDark
+import com.joyal.swyplauncher.util.isJustNumbers
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -76,12 +77,16 @@ class ShortcutSearchRepositoryImpl @Inject constructor(
             .filterIsInstance<LaunchTarget.Shortcut>()
             .mapTo(HashSet()) { it.id }
 
+        // The long label isn't shown, and numbers in one are prices, discounts or addresses: "1"
+        // found a shortcut "Term" for its "10% Online Discount"
+        val searchLongLabels = !isJustNumbers(q)
+
         fun matches(text: String?) =
             text != null && if (prefixMatch) text.startsWith(q) else text.contains(q)
 
         return entries.asSequence()
             .filter { entry ->
-                matches(entry.matchText) || matches(entry.altMatchText) ||
+                matches(entry.matchText) || (searchLongLabels && matches(entry.altMatchText)) ||
                     entry.item.identifier() in aliasedIds
             }
             .filter { entry -> entry.item.identifier() !in hiddenShortcuts }
