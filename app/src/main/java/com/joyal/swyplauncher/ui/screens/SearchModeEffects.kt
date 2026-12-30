@@ -9,14 +9,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import com.joyal.swyplauncher.domain.model.CustomGesture
 import com.joyal.swyplauncher.ui.components.LocalAppSelection
 import com.joyal.swyplauncher.ui.state.ModeResults
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
+import com.joyal.swyplauncher.util.isJustNumbers
 import kotlinx.coroutines.delay
 
 /**
  * With "Auto-open app" on, opens the only result of a search (app, shortcut or target) after a
- * moment. [query] is what was searched for: changing it starts that moment anew.
+ * moment. [query] and [gesture] are what was searched for: changing one starts that moment anew.
+ * Numbers alone open nothing, or an app like "2FAS" would get in the way of every calculation.
  */
 @Composable
 internal fun AutoOpenSingleResult(
@@ -24,7 +27,8 @@ internal fun AutoOpenSingleResult(
     isSearching: Boolean,
     launcherViewModel: LauncherViewModel,
     onDismiss: () -> Unit,
-    vararg query: Any?
+    query: String,
+    gesture: CustomGesture? = null
 ) {
     val autoOpenSingleResult by launcherViewModel.autoOpenSingleResult.collectAsState()
     // While picking apps, a search that narrows to one app must not open it. Read through
@@ -32,8 +36,10 @@ internal fun AutoOpenSingleResult(
     // (that would open the app the moment the user presses Done)
     val selectionActive by rememberUpdatedState(LocalAppSelection.current?.isActive == true)
 
-    LaunchedEffect(results.filteredApps, results.shortcuts, results.targets, autoOpenSingleResult, *query) {
+    LaunchedEffect(results.filteredApps, results.shortcuts, results.targets, autoOpenSingleResult, query, gesture) {
         if (!autoOpenSingleResult || !isSearching || selectionActive) return@LaunchedEffect
+        // A drawn gesture may read as a number, but was meant as the gesture
+        if (!results.gestureMatched && isJustNumbers(query)) return@LaunchedEffect
         val apps = results.filteredApps
         val shortcuts = results.shortcuts
         val targets = results.targets

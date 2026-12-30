@@ -29,6 +29,9 @@ internal fun findAmount(part: String): Double? =
     amountRegex.find(part)?.value?.replace(",", "")?.replace(" ", "")
         ?.toDoubleOrNull()?.takeIf { it.isFinite() }
 
+/** Whether [query] has digits and no letters ("2", "1,000", "12+"): likely the start of a calculation. */
+internal fun isJustNumbers(query: String): Boolean = query.any { it.isDigit() } && query.none { it.isLetter() }
+
 /** contains() for a [token] of a lowercase query: one made of letters only matches as a whole word. */
 internal fun String.containsToken(token: String): Boolean = when {
     token.isEmpty() -> false

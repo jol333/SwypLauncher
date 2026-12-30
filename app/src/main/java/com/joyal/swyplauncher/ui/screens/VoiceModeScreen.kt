@@ -67,6 +67,7 @@ import com.joyal.swyplauncher.ui.components.expandAndCenter
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.ui.viewmodel.VoiceViewModel
 import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
+import com.joyal.swyplauncher.util.isJustNumbers
 import com.joyal.swyplauncher.util.safeStartActivity
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -254,7 +255,7 @@ fun VoiceModeScreen(
         // Exact name match always launches; a partial match only when the setting is on
         // (with a short grace period so continued speech can supersede it)
         if (!isExactMatch) {
-            if (!autoOpenSingleResult) return@LaunchedEffect
+            if (!autoOpenSingleResult || isJustNumbers(searchTerm)) return@LaunchedEffect
             delay(500)
             if (selectionActive) return@LaunchedEffect // selection started during the delay
         }
