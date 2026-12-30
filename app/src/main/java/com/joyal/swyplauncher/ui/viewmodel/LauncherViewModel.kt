@@ -1,6 +1,7 @@
 package com.joyal.swyplauncher.ui.viewmodel
 
 import android.content.Context
+import android.os.Trace
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.joyal.swyplauncher.R
@@ -374,8 +375,20 @@ class LauncherViewModel @Inject constructor(
         val jobs = modeJobs.getValue(mode)
         jobs.cancel()
         // Runs parse + filter + smart-app compute on Default so keystrokes aren't blocked.
-        jobs.filter = viewModelScope.launch(Dispatchers.Default) { runModeFilter(query, mode) }
+        val traceId = ++searchCount
+        jobs.filter = viewModelScope.launch(Dispatchers.Default) {
+            // Measured by InteractionBenchmarks. Async, because a search can move between threads
+            Trace.beginAsyncSection(SEARCH_TRACE, traceId)
+            try {
+                runModeFilter(query, mode)
+            } finally {
+                Trace.endAsyncSection(SEARCH_TRACE, traceId)
+            }
+        }
     }
+
+    // Tells overlapping searches apart in a trace. Main thread.
+    private var searchCount = 0
 
     private suspend fun runModeFilter(query: String, mode: LauncherMode) {
         coroutineScope {
@@ -1181,6 +1194,7 @@ class LauncherViewModel @Inject constructor(
 
     companion object {
         const val MAX_CATEGORY_NAME_LENGTH = 30
+        private const val SEARCH_TRACE = "SwypSearch"
 
         // The modes that search by text; Index only narrows to a letter
         private val SEARCH_MODES = LauncherMode.entries - LauncherMode.INDEX

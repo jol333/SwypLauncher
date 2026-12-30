@@ -12,26 +12,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Baseline Profile Generator for Swyp Launcher.
- * 
- * This class generates a baseline profile that pre-compiles critical code paths,
- * resulting in faster app startup and smoother runtime performance.
- * 
- * The generator covers multiple user journeys:
- * - App startup and home screen rendering
- * - Digital assistant bottom sheet (all modes)
- * - App drawer scrolling and search
- * - Gesture interactions (swipe, long-press)
- * - Settings and shortcuts management
- * 
- * To generate the baseline profile, run:
- * ./gradlew :baselineprofile:pixel6Api34BenchmarkAndroidTest \
- *     -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=BaselineProfile
- * 
- * Or use the shorthand:
- * ./gradlew :app:generateBaselineProfile
- * 
- * The generated profile will be copied to app/src/release/generated/baselineProfiles/
+ * Records which code runs while the assistant opens, is swiped and is scrolled, as a baseline profile.
+ * The profile that ships is not made with it: that is the hand-written `app/src/main/baseline-prof.txt`.
+ *
+ * `./gradlew :app:generateReleaseBaselineProfile` runs it on the connected device and writes the result
+ * to `app/src/release/generated/baselineProfiles/`. Use an emulator: Gradle uninstalls the app when it
+ * is done.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -73,8 +59,8 @@ class BaselineProfileGenerator {
         // Press home to ensure we're starting fresh
         pressHome()
         
-        // Start the main activity and wait for it to be fully rendered
-        startActivityAndWait()
+        // Start the assistant and wait for it to be fully rendered
+        startAssistant()
         
         // Wait for initial animations and Compose recomposition to settle
         device.waitForIdle()
@@ -172,7 +158,7 @@ class BaselineProfileGenerator {
      * Profiles navigation patterns including scrolling and list interactions.
      */
     private fun MacrobenchmarkScope.profileNavigationPatterns() {
-        startActivityAndWait()
+        startAssistant()
         device.waitForIdle()
         
         // Look for scrollable containers and profile scrolling
@@ -210,8 +196,6 @@ class BaselineProfileGenerator {
     }
 
     companion object {
-        private const val PACKAGE_NAME = "com.joyal.swyplauncher"
-        
         // Timing constants for reliable profiling
         private const val ANIMATION_SETTLE_TIME = 500L
         private const val GESTURE_SETTLE_TIME = 300L
