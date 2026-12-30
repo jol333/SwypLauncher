@@ -18,6 +18,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -36,11 +38,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.ui.theme.BentoColors
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 
@@ -154,13 +158,12 @@ fun ToggleSettingCard(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    offsetX: Float = 0f,
-    fillHeight: Boolean = true
+    offsetX: Float = 0f
 ) {
     val coroutineScope = rememberCoroutineScope()
     
     // Track card size for calculating relative tap position
-    val cardSize = remember { androidx.compose.runtime.mutableStateOf(IntSize.Zero) }
+    val cardSize = remember { mutableStateOf(IntSize.Zero) }
     
     // M3E Position-Aware Jelly Wobble Animation States
     // RotationX: tilt forward/backward (positive = top tilts away)
@@ -170,8 +173,8 @@ fun ToggleSettingCard(
     val scale = remember { Animatable(1f) }
     
     // Dynamic transform origin based on tap position
-    val transformOriginX = remember { androidx.compose.runtime.mutableFloatStateOf(0.5f) }
-    val transformOriginY = remember { androidx.compose.runtime.mutableFloatStateOf(0.5f) }
+    val transformOriginX = remember { mutableFloatStateOf(0.5f) }
+    val transformOriginY = remember { mutableFloatStateOf(0.5f) }
     
     Box(
         modifier = modifier
@@ -240,7 +243,7 @@ fun ToggleSettingCard(
                             // Detect if this is a vertical scroll gesture (let parent handle it)
                             if (!isScrollGesture && dragDistance > touchSlop) {
                                 // If vertical movement is dominant, it's a scroll gesture
-                                if (kotlin.math.abs(deltaY) > kotlin.math.abs(deltaX) * 1.5f) {
+                                if (abs(deltaY) > abs(deltaX) * 1.5f) {
                                     isScrollGesture = true
                                     // Reset card animation and let scroll through
                                     coroutineScope.launch {
@@ -261,8 +264,8 @@ fun ToggleSettingCard(
                                 val (newRotX, newRotY, newScale) = calculateTiltFromPosition(currentPosition)
                                 
                                 // Only update if values changed significantly (avoid jitter)
-                                if (kotlin.math.abs(newRotX - currentRotX) > 0.5f || 
-                                    kotlin.math.abs(newRotY - currentRotY) > 0.5f) {
+                                if (abs(newRotX - currentRotX) > 0.5f ||
+                                    abs(newRotY - currentRotY) > 0.5f) {
                                     currentRotX = newRotX
                                     currentRotY = newRotY
                                     currentScale = newScale
@@ -319,9 +322,8 @@ fun ToggleSettingCard(
                 // Add perspective for 3D depth
                 cameraDistance = 12f * density
             }
-            .then(
-                if (fillHeight) Modifier.heightIn(min = 180.dp).fillMaxHeight() else Modifier
-            )
+            .heightIn(min = 180.dp)
+            .fillMaxHeight()
             .clip(RoundedCornerShape(24.dp))
             .background(
                 brush = Brush.linearGradient(
@@ -367,11 +369,7 @@ fun ToggleSettingCard(
                 )
             )
             
-            if (fillHeight) {
-                Spacer(Modifier.weight(1f).heightIn(min = 12.dp))
-            } else {
-                Spacer(Modifier.height(12.dp))
-            }
+            Spacer(Modifier.weight(1f).heightIn(min = 12.dp))
 
             Text(
                 text = title,
@@ -472,7 +470,7 @@ fun WhenAssistantOpensCard(
 
 /** A title + description on the left with a trailing switch; the whole row toggles on tap. */
 @Composable
-private fun SettingToggleRow(
+internal fun SettingToggleRow(
     title: String,
     description: String,
     checked: Boolean,
@@ -591,7 +589,7 @@ fun SortAppsByCardContent(sortOrder: AppSortOrder) {
             color = BentoColors.AccentGreen,
             maxLines = 1,
             softWrap = false,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Visible
+            overflow = TextOverflow.Visible
         )
         
         Text(

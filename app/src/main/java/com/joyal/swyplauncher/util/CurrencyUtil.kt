@@ -1,6 +1,8 @@
 package com.joyal.swyplauncher.util
 
 import android.content.Context
+import android.content.res.Resources
+import android.telephony.TelephonyManager
 import java.util.Currency
 import java.util.Locale
 
@@ -33,14 +35,14 @@ object CurrencyUtil {
             // SIM/network country first — language locale country (e.g. en_US) reflects
             runCatching {
                 val tm = context.getSystemService(Context.TELEPHONY_SERVICE)
-                    as? android.telephony.TelephonyManager
+                    as? TelephonyManager
                 tm?.simCountryIso?.takeIf { it.isNotBlank() }
                     ?.let { add(Locale.Builder().setRegion(it.uppercase()).build()) }
                 tm?.networkCountryIso?.takeIf { it.isNotBlank() }
                     ?.let { add(Locale.Builder().setRegion(it.uppercase()).build()) }
             }
             runCatching {
-                val sys = android.content.res.Resources.getSystem().configuration.locales
+                val sys = Resources.getSystem().configuration.locales
                 for (i in 0 until sys.size()) sys.get(i)?.let { add(it) }
             }
             val ctxLocales = context.resources.configuration.locales

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -248,7 +249,7 @@ object IconPackShowcaseLoader {
 
     private suspend fun render(
         context: Context,
-        imageLoader: coil3.ImageLoader,
+        imageLoader: ImageLoader,
         icon: IconPackIcon,
         sizePx: Int
     ): Bitmap? {

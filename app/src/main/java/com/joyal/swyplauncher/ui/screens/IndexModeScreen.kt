@@ -1,5 +1,6 @@
 package com.joyal.swyplauncher.ui.screens
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -29,8 +30,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -57,12 +60,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joyal.swyplauncher.domain.model.AppInfo
+import com.joyal.swyplauncher.domain.repository.AppSortOrder
+import com.joyal.swyplauncher.ui.model.AppListItem
 import com.joyal.swyplauncher.ui.util.combineAppListsWithHeaders
 import com.joyal.swyplauncher.ui.viewmodel.IndexViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -106,7 +113,7 @@ fun IndexModeScreen(
     var selectedAppIndex by remember { mutableIntStateOf(-1) }
 
     // Scroll state for the apps grid
-    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val gridState = rememberLazyGridState()
 
     // Back handler: first back collapses, second dismisses
     BackHandler(enabled = isExpanded) {
@@ -118,7 +125,7 @@ fun IndexModeScreen(
     LaunchedEffect(isExpanded) {
         if (!isExpanded) {
             // Give composition time to redraw before scrolling
-            kotlinx.coroutines.delay(150)
+            delay(150)
             gridState.scrollToItem(0)
         }
     }
@@ -150,7 +157,7 @@ fun IndexModeScreen(
                 val density = LocalDensity.current
                 
                 // Orientation-aware settings for alphabet grid
-                val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                 val alphabetGridColumns = if (isLandscape) 10 else 6
                 val alphabetItemSize = if (isLandscape) 48.dp else 64.dp
                 val alphabetItemSpacing = if (isLandscape) 8.dp else 12.dp
@@ -358,11 +365,11 @@ fun IndexModeScreen(
 @Composable
 private fun IndexCollapsedAppsArea(
     modifier: Modifier,
-    items: List<com.joyal.swyplauncher.ui.model.AppListItem>,
+    items: List<AppListItem>,
     deferFullList: Boolean,
     gridSize: Int,
     cornerRadius: Float,
-    gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    gridState: LazyGridState,
     newlyInstalledAppPackage: String?,
     selectedAppIndex: Int,
     onSetSelectedIndex: (Int) -> Unit,
@@ -370,8 +377,8 @@ private fun IndexCollapsedAppsArea(
     onHideApp: (AppInfo) -> Unit,
     onAddShortcut: ((String) -> Unit)?,
     onShowAllApps: () -> Unit,
-    sortOrder: com.joyal.swyplauncher.domain.repository.AppSortOrder,
-    onSortOrderChange: (com.joyal.swyplauncher.domain.repository.AppSortOrder) -> Unit
+    sortOrder: AppSortOrder,
+    onSortOrderChange: (AppSortOrder) -> Unit
 ) {
     if (deferFullList) {
         // No apps composed — just the "Show all apps" button inside a scroll container so an
@@ -432,7 +439,7 @@ private fun IndexLetterPager(
     initialLetter: Char,
     smartAppsByLetter: Map<Char, List<AppInfo>>,
     filteredAppsByLetter: Map<Char, List<AppInfo>>,
-    sortOrder: com.joyal.swyplauncher.domain.repository.AppSortOrder,
+    sortOrder: AppSortOrder,
     gridSize: Int,
     cornerRadius: Float,
     isBlurEnabled: Boolean,
@@ -528,7 +535,7 @@ private fun IndexLetterPager(
                     gridSize = gridSize
                 )
             }
-            val pageGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            val pageGridState = rememberLazyGridState()
             AppResultGrid(
                 items = pageItems,
                 gridSize = gridSize,
@@ -565,8 +572,8 @@ private fun IndexLetterPager(
 @Composable
 private fun LetterIndexShimmerGrid(
     columns: Int,
-    itemSize: androidx.compose.ui.unit.Dp,
-    itemSpacing: androidx.compose.ui.unit.Dp,
+    itemSize: Dp,
+    itemSpacing: Dp,
     rows: Int,
     isBlurEnabled: Boolean
 ) {
@@ -620,7 +627,7 @@ fun LetterIndexItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isBlurEnabled: Boolean = false,
-    itemSize: androidx.compose.ui.unit.Dp = 64.dp
+    itemSize: Dp = 64.dp
 ) {
     val gradientBrush = Brush.horizontalGradient(
         colors = listOf(

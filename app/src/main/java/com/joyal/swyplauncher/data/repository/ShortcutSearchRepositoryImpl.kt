@@ -1,6 +1,5 @@
 package com.joyal.swyplauncher.data.repository
 
-import android.app.role.RoleManager
 import android.content.Context
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
@@ -13,6 +12,7 @@ import com.joyal.swyplauncher.domain.model.ShortcutIcon
 import com.joyal.swyplauncher.domain.model.ShortcutSearchItem
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.domain.repository.ShortcutSearchRepository
+import com.joyal.swyplauncher.util.isAssistantRoleHeld
 import com.joyal.swyplauncher.util.isBitmapDark
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +46,7 @@ class ShortcutSearchRepositoryImpl @Inject constructor(
     private val iconCache = LruCache<String, ShortcutIcon>(48)
 
     override suspend fun prewarm() {
-        if (preferencesRepository.isShortcutSearchAwaitingAssistant() && isAssistantRoleHeld()) {
+        if (preferencesRepository.isShortcutSearchAwaitingAssistant() && isAssistantRoleHeld(context)) {
             preferencesRepository.setShortcutSearchEnabled(true)
         }
         if (!preferencesRepository.isShortcutSearchEnabled()) return
@@ -159,7 +159,7 @@ class ShortcutSearchRepositoryImpl @Inject constructor(
         cachedIndex(maxAgeMs)?.let { return it }
         return indexMutex.withLock {
             cachedIndex(maxAgeMs)?.let { return it }
-            if (!isAssistantRoleHeld()) {
+            if (!isAssistantRoleHeld(context)) {
                 invalidate()
                 if (preferencesRepository.isShortcutSearchEnabled()) preferencesRepository.setShortcutSearchEnabled(false)
                 return null
@@ -173,13 +173,6 @@ class ShortcutSearchRepositoryImpl @Inject constructor(
 
     private fun cachedIndex(maxAgeMs: Long): List<IndexEntry>? =
         index?.takeIf { SystemClock.elapsedRealtime() - indexLoadedAt <= maxAgeMs }
-
-    private fun isAssistantRoleHeld(): Boolean = try {
-        context.getSystemService(RoleManager::class.java)
-            ?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
-    } catch (e: Exception) {
-        false
-    }
 
     /** One query across all packages (dynamic + manifest) — a single binder call. */
     private fun loadIndex(): List<IndexEntry> {

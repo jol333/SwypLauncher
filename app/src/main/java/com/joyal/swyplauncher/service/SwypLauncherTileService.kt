@@ -1,5 +1,6 @@
 package com.joyal.swyplauncher.service
 
+import android.app.PendingIntent
 import android.content.Intent
 import android.service.quicksettings.TileService
 import androidx.core.content.edit
@@ -33,11 +34,11 @@ class SwypLauncherTileService : TileService() {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
         startActivityAndCollapse(
-            android.app.PendingIntent.getActivity(
+            PendingIntent.getActivity(
                 this,
                 0,
                 intent,
-                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         )
     }

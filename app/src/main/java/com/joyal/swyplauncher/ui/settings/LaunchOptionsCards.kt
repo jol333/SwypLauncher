@@ -8,7 +8,7 @@ import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
-import android.app.role.RoleManager
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +50,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.data.source.SettingsStore
+import com.joyal.swyplauncher.service.SwypLauncherTileService
+import com.joyal.swyplauncher.ui.AssistActivity
 import com.joyal.swyplauncher.ui.theme.BentoColors
+import com.joyal.swyplauncher.util.isAssistantRoleHeld
 import com.joyal.swyplauncher.widget.SwypLauncherWidgetReceiver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -187,7 +191,7 @@ fun LaunchOptionsDialogContent(
                 isOn = active.assistant,
                 compact = compact,
                 onClick = {
-                    val intent = Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS).apply {
+                    val intent = Intent(Settings.ACTION_VOICE_INPUT_SETTINGS).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK
                     }
                     context.startActivity(intent)
@@ -232,7 +236,7 @@ fun LaunchOptionsDialogContent(
             }
         }
 
-        androidx.compose.material3.TextButton(
+        TextButton(
             onClick = onDismiss,
             modifier = Modifier
                 .align(Alignment.End)
@@ -287,7 +291,7 @@ private fun LaunchOptionTileRow(content: @Composable RowScope.() -> Unit) {
 }
 
 internal fun readActiveLaunchOptions(context: Context) = ActiveLaunchOptions(
-    assistant = checkIsDefaultAssistant(context),
+    assistant = isAssistantRoleHeld(context),
     widget = runCatching {
         AppWidgetManager.getInstance(context)
             .getAppWidgetIds(ComponentName(context, SwypLauncherWidgetReceiver::class.java))
@@ -299,15 +303,6 @@ internal fun readActiveLaunchOptions(context: Context) = ActiveLaunchOptions(
     }.getOrDefault(false),
     quickSettingsTile = SettingsStore.open(context).getBoolean(SettingsStore.KEY_TILE_ADDED, false)
 )
-
-private fun checkIsDefaultAssistant(context: Context): Boolean {
-    return try {
-        val roleManager = context.getSystemService(Context.ROLE_SERVICE) as? RoleManager
-        roleManager?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
-    } catch (e: Exception) {
-        false
-    }
-}
 
 internal fun requestPinWidget(context: Context) {
     val appWidgetManager = AppWidgetManager.getInstance(context)
@@ -321,7 +316,7 @@ internal fun requestPinShortcut(context: Context) {
     val shortcutManager = context.getSystemService(ShortcutManager::class.java) ?: return
     if (!shortcutManager.isRequestPinShortcutSupported) return
 
-    val intent = Intent(context, com.joyal.swyplauncher.ui.AssistActivity::class.java).apply {
+    val intent = Intent(context, AssistActivity::class.java).apply {
         action = Intent.ACTION_VIEW
         flags = Intent.FLAG_ACTIVITY_NEW_TASK
     }
@@ -339,9 +334,9 @@ internal fun requestPinShortcut(context: Context) {
 internal fun requestAddTile(context: Context, onAdded: () -> Unit) {
     val statusBarManager = context.getSystemService(StatusBarManager::class.java)
     statusBarManager?.requestAddTileService(
-        ComponentName(context, com.joyal.swyplauncher.service.SwypLauncherTileService::class.java),
+        ComponentName(context, SwypLauncherTileService::class.java),
         context.getString(R.string.swyp_launcher_tile_label),
-        android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_quick_tile),
+        Icon.createWithResource(context, R.drawable.ic_quick_tile),
         context.mainExecutor
     ) { result ->
         if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||

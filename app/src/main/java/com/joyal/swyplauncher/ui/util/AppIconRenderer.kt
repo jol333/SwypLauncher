@@ -4,12 +4,14 @@ import android.content.Context
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.os.Process
 import android.util.DisplayMetrics
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
@@ -86,7 +88,7 @@ class AppIconRenderer(
             val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
 
             // Try to load using LauncherApps first (handles work profiles, etc. better)
-            val userHandle = android.os.Process.myUserHandle()
+            val userHandle = Process.myUserHandle()
             val activityList = launcherApps.getActivityList(appInfo.packageName, userHandle)
 
             // Find the specific activity if activityName is provided, otherwise use the first one
@@ -204,7 +206,7 @@ class AppIconRenderer(
     private fun isFullBleed(bitmap: Bitmap): Boolean {
         val last = bitmap.width - 1
         return last > 0 && listOf(bitmap[0, 0], bitmap[last, 0], bitmap[0, last], bitmap[last, last])
-            .all { android.graphics.Color.alpha(it) == 255 }
+            .all { Color.alpha(it) == 255 }
     }
 
     /** Null instead of an exception; a broken pack must never take the icon grid down with it. */

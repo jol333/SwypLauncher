@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.util.AtomicFile
@@ -11,6 +12,8 @@ import androidx.core.content.ContextCompat
 import com.joyal.swyplauncher.SettingsActivity
 import com.joyal.swyplauncher.domain.model.AppChangeEvent
 import com.joyal.swyplauncher.domain.model.AppInfo
+import com.joyal.swyplauncher.domain.repository.AppRepository
+import com.joyal.swyplauncher.domain.repository.IconPackRepository
 import com.joyal.swyplauncher.util.AppIconDiskCache
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -19,9 +22,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,8 +44,8 @@ import javax.inject.Singleton
 @Singleton
 class AppDataSource @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val iconPackRepository: com.joyal.swyplauncher.domain.repository.IconPackRepository
-) : com.joyal.swyplauncher.domain.repository.AppRepository {
+    private val iconPackRepository: IconPackRepository
+) : AppRepository {
     private val packageManager: PackageManager = context.packageManager
 
     // Installed apps are cached in memory and treated as fresh for 5 minutes to reduce expensive
@@ -183,14 +188,14 @@ class AppDataSource @Inject constructor(
 
             // Get app category (the resolved activity already carries its ApplicationInfo)
             val category = when (resolveInfo.activityInfo.applicationInfo?.category) {
-                android.content.pm.ApplicationInfo.CATEGORY_GAME -> "Games"
-                android.content.pm.ApplicationInfo.CATEGORY_AUDIO -> "Audio"
-                android.content.pm.ApplicationInfo.CATEGORY_VIDEO -> "Video"
-                android.content.pm.ApplicationInfo.CATEGORY_IMAGE -> "Image"
-                android.content.pm.ApplicationInfo.CATEGORY_SOCIAL -> "Social"
-                android.content.pm.ApplicationInfo.CATEGORY_NEWS -> "News"
-                android.content.pm.ApplicationInfo.CATEGORY_MAPS -> "Maps"
-                android.content.pm.ApplicationInfo.CATEGORY_PRODUCTIVITY -> "Productivity"
+                ApplicationInfo.CATEGORY_GAME -> "Games"
+                ApplicationInfo.CATEGORY_AUDIO -> "Audio"
+                ApplicationInfo.CATEGORY_VIDEO -> "Video"
+                ApplicationInfo.CATEGORY_IMAGE -> "Image"
+                ApplicationInfo.CATEGORY_SOCIAL -> "Social"
+                ApplicationInfo.CATEGORY_NEWS -> "News"
+                ApplicationInfo.CATEGORY_MAPS -> "Maps"
+                ApplicationInfo.CATEGORY_PRODUCTIVITY -> "Productivity"
                 else -> "Other"
             }
 
@@ -300,7 +305,7 @@ class AppDataSource @Inject constructor(
     }
 
     // Room for many apps updating at once: each event names a package the icon pack sync must see
-    private val appChangesFlow = kotlinx.coroutines.flow.MutableSharedFlow<AppChangeEvent>(extraBufferCapacity = 64, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+    private val appChangesFlow = MutableSharedFlow<AppChangeEvent>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     init {
         val receiver = object : BroadcastReceiver() {

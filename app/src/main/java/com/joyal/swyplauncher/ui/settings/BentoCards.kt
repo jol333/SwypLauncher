@@ -197,14 +197,10 @@ fun AppShortcutsCard(
     // How many hold something that can't be opened any more
     toFix: Int,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    offsetX: Float = 0f
+    modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
-            .graphicsLayer {
-                translationX = offsetX
-            }
             .height(192.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(
@@ -267,12 +263,10 @@ fun CustomGesturesCard(
     // How many hold something that can't be opened any more
     toFix: Int,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    offsetX: Float = 0f
+    modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
-            .graphicsLayer { translationX = offsetX }
             .height(192.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(

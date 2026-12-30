@@ -4,6 +4,8 @@ import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
 import android.os.Process
 import android.provider.Settings
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
@@ -65,10 +67,10 @@ object UsageStatsHelper {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 
                 // Method 1: Data URI - helps some OEMs/versions identify the app
-                data = android.net.Uri.fromParts("package", pkgName, null)
+                data = Uri.fromParts("package", pkgName, null)
                 
                 // Method 2: Undocumented extras for scrolling/highlighting (works on many devices)
-                val extras = android.os.Bundle().apply {
+                val extras = Bundle().apply {
                     putString(":settings:fragment_args_key", pkgName)
                 }
                 putExtra(":settings:fragment_args_key", pkgName)

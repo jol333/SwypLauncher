@@ -37,8 +37,6 @@ import androidx.compose.material.icons.outlined.Rocket
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.ui.theme.BentoColors
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
 
@@ -80,44 +79,12 @@ fun BlurBackgroundOption(
     val view = LocalView.current
 
     Column(modifier = modifier) {
-        // Blur background toggle
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onBlurEnabledChange(!blurEnabled) },
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.blur_background),
-                    color = BentoColors.TextPrimary,
-                    style = BentoTypography.titleMedium
-                )
-                Text(
-                    text = stringResource(R.string.blur_background_desc),
-                    color = BentoColors.TextSecondary,
-                    style = BentoTypography.bodyMedium
-                )
-            }
-
-            Spacer(Modifier.width(16.dp))
-
-            Switch(
-                checked = blurEnabled,
-                onCheckedChange = onBlurEnabledChange,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = BentoColors.AccentGreen,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = BentoColors.CardBackgroundLight,
-                    uncheckedBorderColor = Color.Transparent
-                )
-            )
-        }
+        SettingToggleRow(
+            title = stringResource(R.string.blur_background),
+            description = stringResource(R.string.blur_background_desc),
+            checked = blurEnabled,
+            onCheckedChange = onBlurEnabledChange
+        )
 
         // Blur intensity slider (only visible when enabled)
         // The 16dp spacing is INSIDE AnimatedVisibility so it animates out smoothly
@@ -160,7 +127,7 @@ fun BlurBackgroundOption(
                 BentoSlider(
                     value = sliderBlurLevel,
                     onValueChange = { newValue ->
-                        if (kotlin.math.abs(newValue - lastHapticValue) >= 5f) {
+                        if (abs(newValue - lastHapticValue) >= 5f) {
                             view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
                             lastHapticValue = newValue
                         }

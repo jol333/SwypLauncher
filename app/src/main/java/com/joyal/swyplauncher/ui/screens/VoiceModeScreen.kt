@@ -3,6 +3,7 @@ package com.joyal.swyplauncher.ui.screens
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -57,6 +58,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.RecognitionResult
 import com.joyal.swyplauncher.ui.components.LocalAppSelection
@@ -68,6 +70,7 @@ import com.joyal.swyplauncher.ui.viewmodel.VoiceViewModel
 import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
 import com.joyal.swyplauncher.util.safeStartActivity
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -106,7 +109,7 @@ fun VoiceModeScreen(
     var hasPermission by remember {
         mutableStateOf(
             isDemo || context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                    PackageManager.PERMISSION_GRANTED
         )
     }
     var permissionRequestedOnce by remember { mutableStateOf(false) }
@@ -131,7 +134,7 @@ fun VoiceModeScreen(
 
     fun refreshPermission() {
         val granted = isDemo || context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-                android.content.pm.PackageManager.PERMISSION_GRANTED
+                PackageManager.PERMISSION_GRANTED
         hasPermission = granted
         if (granted) permanentlyDenied = false
     }
@@ -198,7 +201,7 @@ fun VoiceModeScreen(
     // Filter apps based on live transcription with debounce to reduce excessive filtering
     LaunchedEffect(voiceState.transcription) {
         if (voiceState.transcription.isNotEmpty()) {
-            kotlinx.coroutines.delay(300) // Debounce by 300ms
+            delay(300) // Debounce by 300ms
             val searchQuery = cleanupSpokenText(voiceState.transcription)
             launcherViewModel.filterAppsVoice(searchQuery)
         } else {
@@ -258,7 +261,7 @@ fun VoiceModeScreen(
         // (with a short grace period so continued speech can supersede it)
         if (!isExactMatch) {
             if (!autoOpenSingleResult) return@LaunchedEffect
-            kotlinx.coroutines.delay(500)
+            delay(500)
             if (selectionActive) return@LaunchedEffect // selection started during the delay
         }
         autoLaunched = true
@@ -320,7 +323,7 @@ fun VoiceModeScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
-                                    text = stringResource(com.joyal.swyplauncher.R.string.mic_permission_required),
+                                    text = stringResource(R.string.mic_permission_required),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -333,13 +336,13 @@ fun VoiceModeScreen(
                                             }
                                         context.safeStartActivity(intent)
                                     }) {
-                                        Text(stringResource(com.joyal.swyplauncher.R.string.open_settings))
+                                        Text(stringResource(R.string.open_settings))
                                     }
                                 } else {
                                     Button(onClick = {
                                         permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                     }) {
-                                        Text(stringResource(com.joyal.swyplauncher.R.string.enable_mic))
+                                        Text(stringResource(R.string.enable_mic))
                                     }
                                 }
                             }
@@ -349,13 +352,13 @@ fun VoiceModeScreen(
                             VoiceWaveAnimation(modifier = Modifier.size(60.dp))
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = stringResource(com.joyal.swyplauncher.R.string.listening_status),
+                                text = stringResource(R.string.listening_status),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Button(onClick = { voiceViewModel.stopListening() }) {
-                                Text(stringResource(com.joyal.swyplauncher.R.string.stop))
+                                Text(stringResource(R.string.stop))
                             }
                         }
 
@@ -373,7 +376,7 @@ fun VoiceModeScreen(
                                     )
                                 }
                                 Button(onClick = { voiceViewModel.startListening() }) {
-                                    Text(stringResource(com.joyal.swyplauncher.R.string.start_listening))
+                                    Text(stringResource(R.string.start_listening))
                                 }
                             }
                         }
@@ -384,7 +387,7 @@ fun VoiceModeScreen(
             // Scroll to top when transcription is cleared - with delay for UI recomposition
             LaunchedEffect(voiceState.transcription) {
                 if (voiceState.transcription.isEmpty()) {
-                    kotlinx.coroutines.delay(100) // Give time for UI to recompose with full list
+                    delay(100) // Give time for UI to recompose with full list
                     voiceGridState.scrollToItem(0)
                 }
             }
@@ -419,7 +422,7 @@ fun VoiceModeScreen(
                         }
                     ) {
                         Text(
-                            text = stringResource(com.joyal.swyplauncher.R.string.clear_action),
+                            text = stringResource(R.string.clear_action),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary
                         )

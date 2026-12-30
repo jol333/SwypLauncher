@@ -7,6 +7,7 @@ import com.joyal.swyplauncher.domain.model.CustomGesture
 import com.joyal.swyplauncher.domain.model.InkStroke
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.RecognitionResult
+import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.domain.usecase.RecognizeHandwritingUseCase
 import com.joyal.swyplauncher.ui.state.HandwritingUiState
 import com.joyal.swyplauncher.util.GestureRecognizer
@@ -25,7 +26,7 @@ import javax.inject.Inject
 @HiltViewModel
 class HandwritingViewModel @Inject constructor(
     private val recognizeHandwritingUseCase: RecognizeHandwritingUseCase,
-    private val preferencesRepository: com.joyal.swyplauncher.domain.repository.PreferencesRepository,
+    private val preferencesRepository: PreferencesRepository,
     @param:ApplicationContext private val context: Context
 ) : ViewModel() {
 

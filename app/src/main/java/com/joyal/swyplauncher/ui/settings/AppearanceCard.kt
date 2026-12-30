@@ -26,6 +26,7 @@ import com.joyal.swyplauncher.ui.util.AppIconFetcher
 import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.ui.theme.BentoColors
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
 
@@ -183,7 +184,7 @@ fun AppearanceCard(
                 BentoSlider(
                     value = sliderGridSize,
                     onValueChange = { newValue ->
-                        if (kotlin.math.abs(newValue - lastGridHaptic) >= 0.5f) {
+                        if (abs(newValue - lastGridHaptic) >= 0.5f) {
                             view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
                             lastGridHaptic = newValue
                         }
@@ -222,7 +223,7 @@ fun AppearanceCard(
                         // A snap-to-0.85 here used to swallow the 90% tick due to float rounding,
                         // so abs(0.9f - 0.85f) (~0.04999995) fell under the 0.05f threshold.
                         // Haptic threshold stays below one step (0.04f) to fire reliably per tick.
-                        if (kotlin.math.abs(newValue - lastRadiusHaptic) >= 0.04f) {
+                        if (abs(newValue - lastRadiusHaptic) >= 0.04f) {
                             view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
                             lastRadiusHaptic = newValue
                         }

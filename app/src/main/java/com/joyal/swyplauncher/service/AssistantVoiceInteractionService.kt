@@ -2,7 +2,7 @@ package com.joyal.swyplauncher.service
 
 import android.service.voice.VoiceInteractionService
 
-import com.joyal.swyplauncher.domain.usecase.GetInstalledAppsUseCase
+import com.joyal.swyplauncher.domain.repository.AppRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -30,7 +30,7 @@ class AssistantVoiceInteractionService : VoiceInteractionService() {
     @EntryPoint
     @InstallIn(SingletonComponent::class)
     interface PrewarmEntryPoint {
-        fun getInstalledAppsUseCase(): GetInstalledAppsUseCase
+        fun appRepository(): AppRepository
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -45,7 +45,7 @@ class AssistantVoiceInteractionService : VoiceInteractionService() {
                     applicationContext,
                     PrewarmEntryPoint::class.java
                 )
-                entryPoint.getInstalledAppsUseCase().invoke()
+                entryPoint.appRepository().getInstalledApps()
             } catch (_: Exception) {
                 // Best-effort prewarm; ignore failures.
             }

@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
+import com.joyal.swyplauncher.ui.AssistActivity
 
 class AssistantVoiceInteractionSessionService : VoiceInteractionSessionService() {
 
@@ -27,14 +28,13 @@ class AssistantVoiceInteractionSessionService : VoiceInteractionSessionService()
         override fun onShow(args: Bundle?, showFlags: Int) {
             super.onShow(args, showFlags)
 
-            val intent = Intent(context, com.joyal.swyplauncher.ui.AssistActivity::class.java).apply {
+            val intent = Intent(context, AssistActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
                 addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION) // Prevents onUserLeaveHint in background app (avoids PiP)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                putExtra("SHOW_FLAGS", showFlags)
             }
 
             val assistantStarted = try {

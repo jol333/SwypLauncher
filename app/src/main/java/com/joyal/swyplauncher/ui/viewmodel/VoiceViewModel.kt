@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.joyal.swyplauncher.data.source.SpeechRecognitionResult
 import com.joyal.swyplauncher.domain.model.RecognitionResult
-import com.joyal.swyplauncher.domain.usecase.RecognizeSpeechUseCase
+import com.joyal.swyplauncher.domain.repository.MLKitRepository
 import com.joyal.swyplauncher.ui.state.VoiceUiState
 import com.joyal.swyplauncher.R
 import android.content.Context
@@ -12,6 +12,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,7 +22,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class VoiceViewModel @Inject constructor(
-    private val recognizeSpeechUseCase: RecognizeSpeechUseCase,
+    private val mlKitRepository: MLKitRepository,
     @param:ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -54,7 +55,7 @@ class VoiceViewModel @Inject constructor(
         recognitionJob = viewModelScope.launch {
             while (shouldContinueListening) {
                 try {
-                    recognizeSpeechUseCase.startRecognition().collect { result ->
+                    mlKitRepository.startSpeechRecognition().collect { result ->
                         when (result) {
                             is SpeechRecognitionResult.Ready,
                             is SpeechRecognitionResult.Speaking -> {
@@ -116,7 +117,7 @@ class VoiceViewModel @Inject constructor(
 
                     // Listens on for more words; a small delay before restarting
                     if (shouldContinueListening) {
-                        kotlinx.coroutines.delay(200)
+                        delay(200)
                     }
                 } catch (e: CancellationException) {
                     throw e // stopListening or a newer start has already set the state
@@ -138,7 +139,7 @@ class VoiceViewModel @Inject constructor(
         val wasListening = recognitionJob?.isActive == true
         recognitionJob?.cancel()
         recognitionJob = null
-        recognizeSpeechUseCase.stopRecognition()
+        mlKitRepository.stopSpeechRecognition()
         _uiState.update {
             it.copy(
                 isListening = false,

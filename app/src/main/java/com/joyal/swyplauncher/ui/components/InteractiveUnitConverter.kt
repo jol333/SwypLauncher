@@ -1,5 +1,6 @@
 package com.joyal.swyplauncher.ui.components
 
+import android.icu.text.DecimalFormatSymbols
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,7 @@ import com.joyal.swyplauncher.ui.state.UnitResultState
 import com.joyal.swyplauncher.ui.welcome.sheetDemoConverter
 import com.joyal.swyplauncher.util.UnitData
 import com.joyal.swyplauncher.util.UnitUtil
+import java.util.Locale
 
 @Composable
 fun InteractiveUnitConverter(
@@ -59,7 +61,7 @@ fun InteractiveUnitConverter(
 ) {
     val context = LocalContext.current
     val locale = remember { UnitUtil.detectRegion(context).locale }
-    val decimalSep = remember(locale) { android.icu.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator }
+    val decimalSep = remember(locale) { DecimalFormatSymbols.getInstance(locale).decimalSeparator }
     val escapedDecimal = remember(decimalSep) { Regex.escape(decimalSep.toString()) }
     val numberRegex = remember(escapedDecimal) { Regex("^-?\\d*$escapedDecimal?\\d*$") }
 
@@ -171,7 +173,7 @@ private fun UnitInputRow(
     onUnitChange: (String) -> Unit,
     onFocusChange: (Boolean) -> Unit,
     numberRegex: Regex,
-    locale: java.util.Locale
+    locale: Locale
 ) {
     var textFieldValue by remember(valueText) {
         mutableStateOf(TextFieldValue(text = valueText, selection = TextRange(valueText.length)))

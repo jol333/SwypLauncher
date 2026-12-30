@@ -4,33 +4,34 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.joyal.swyplauncher.R
+import com.joyal.swyplauncher.data.repository.AppUsageRepository
 import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.domain.model.LaunchTarget
-import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.MagicWord
 import com.joyal.swyplauncher.domain.model.ShortcutIcon
 import com.joyal.swyplauncher.domain.model.ShortcutSearchItem
 import com.joyal.swyplauncher.domain.model.TriggerRef
 import com.joyal.swyplauncher.domain.model.matching
+import com.joyal.swyplauncher.domain.repository.AppRepository
+import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.domain.repository.CurrencyRepository
 import com.joyal.swyplauncher.domain.repository.LaunchTargetRepository
+import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.domain.repository.ShortcutSearchRepository
-import com.joyal.swyplauncher.domain.usecase.GetCachedInstalledAppsUseCase
-import com.joyal.swyplauncher.domain.usecase.GetInstalledAppsUseCase
 import com.joyal.swyplauncher.domain.usecase.GetSmartAppListUseCase
-import com.joyal.swyplauncher.domain.usecase.LaunchAppUseCase
-import com.joyal.swyplauncher.domain.usecase.ObserveAppChangesUseCase
-import com.joyal.swyplauncher.domain.usecase.RecordAppUsageUseCase
 import com.joyal.swyplauncher.ui.model.TriggerTarget
 import com.joyal.swyplauncher.ui.state.CurrencyResultState
 import com.joyal.swyplauncher.ui.state.LauncherUiState
 import com.joyal.swyplauncher.ui.state.TargetIssue
 import com.joyal.swyplauncher.ui.state.TimeZoneResultState
 import com.joyal.swyplauncher.ui.state.UnitResultState
+import com.joyal.swyplauncher.ui.util.sortApps
+import com.joyal.swyplauncher.util.CalculatorUtil
 import com.joyal.swyplauncher.util.CurrencyUtil
 import com.joyal.swyplauncher.util.TimeZoneUtil
 import com.joyal.swyplauncher.util.UnitData
 import com.joyal.swyplauncher.util.UnitUtil
+import com.joyal.swyplauncher.util.UsageStatsHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -52,13 +53,10 @@ import javax.inject.Inject
 
 @HiltViewModel
 class LauncherViewModel @Inject constructor(
-    private val getInstalledAppsUseCase: GetInstalledAppsUseCase,
-    private val getCachedInstalledAppsUseCase: GetCachedInstalledAppsUseCase,
-    private val launchAppUseCase: LaunchAppUseCase,
-    private val observeAppChangesUseCase: ObserveAppChangesUseCase,
+    private val appRepository: AppRepository,
+    private val appUsageRepository: AppUsageRepository,
     private val getSmartAppListUseCase: GetSmartAppListUseCase,
-    private val recordAppUsageUseCase: RecordAppUsageUseCase,
-    private val preferencesRepository: com.joyal.swyplauncher.domain.repository.PreferencesRepository,
+    private val preferencesRepository: PreferencesRepository,
     private val currencyRepository: CurrencyRepository,
     private val shortcutSearchRepository: ShortcutSearchRepository,
     private val launchTargetRepository: LaunchTargetRepository,
@@ -155,7 +153,7 @@ class LauncherViewModel @Inject constructor(
     }
 
     private val _appSortOrder = MutableStateFlow(preferencesRepository.getAppSortOrder())
-    val appSortOrder: StateFlow<com.joyal.swyplauncher.domain.repository.AppSortOrder> = _appSortOrder.asStateFlow()
+    val appSortOrder: StateFlow<AppSortOrder> = _appSortOrder.asStateFlow()
 
     private var loadJob: Job? = null
     private var cachedUsageMap: Map<String, Int> = emptyMap()
@@ -199,9 +197,9 @@ class LauncherViewModel @Inject constructor(
     }
     
     /** Without usage access, "Usage" is only remembered: the order stays until access is granted. */
-    fun setAppSortOrder(order: com.joyal.swyplauncher.domain.repository.AppSortOrder) {
-        if (order == com.joyal.swyplauncher.domain.repository.AppSortOrder.USAGE &&
-            !recordAppUsageUseCase.hasUsageStatsPermission()
+    fun setAppSortOrder(order: AppSortOrder) {
+        if (order == AppSortOrder.USAGE &&
+            !appUsageRepository.hasUsageStatsPermission()
         ) {
             preferencesRepository.setUsageSortAwaitingAccess()
             return
@@ -216,14 +214,14 @@ class LauncherViewModel @Inject constructor(
         loadJob = viewModelScope.launch {
             // In a fresh process the in-memory cache is empty; fall back to the list persisted
             // by the previous scan so apps show immediately while the real scan runs below.
-            val cachedApps = getCachedInstalledAppsUseCase().ifEmpty {
-                getCachedInstalledAppsUseCase.restore()
+            val cachedApps = appRepository.getCachedInstalledApps().ifEmpty {
+                appRepository.restoreCachedApps()
             }
             val hasCached = cachedApps.isNotEmpty()
             // Rank the cached list with the last known usage map (this ViewModel's, else the
             // repository's from an earlier session) instead of waiting for a fresh query.
             val cachedUsage = cachedUsageMap.takeIf { it.isNotEmpty() }
-                ?: recordAppUsageUseCase.peekUsageMap()
+                ?: appUsageRepository.peekUsageMap()
 
             if (hasCached) {
                 val cachedDispatcher = if (cachedUsage != null) Dispatchers.Default else Dispatchers.IO
@@ -242,7 +240,7 @@ class LauncherViewModel @Inject constructor(
 
             try {
                 val freshResult = withContext(Dispatchers.IO) {
-                    val allApps = getInstalledAppsUseCase()
+                    val allApps = appRepository.getInstalledApps()
                     buildAppLoadResult(allApps, usageMapOverride = null)
                 }
                 cachedUsageMap = freshResult.usageMap
@@ -274,15 +272,15 @@ class LauncherViewModel @Inject constructor(
         }
         val (hiddenList, filteredApps) = categorizedApps.partition { it.getIdentifier() in hiddenApps }
 
-        val usageMap = usageMapOverride ?: recordAppUsageUseCase.getUsageMap()
+        val usageMap = usageMapOverride ?: appUsageRepository.getUsageMap()
         // Usage access may have been granted or revoked since the order was picked
-        val sortOrder = com.joyal.swyplauncher.util.UsageStatsHelper
+        val sortOrder = UsageStatsHelper
             .resolveSortOrder(appContext, preferencesRepository)
         _appSortOrder.value = sortOrder
-        val apps = com.joyal.swyplauncher.ui.util.sortApps(filteredApps, sortOrder, usageMap)
+        val apps = sortApps(filteredApps, sortOrder, usageMap)
         val searchableHiddenApps =
             if (hiddenList.isEmpty() || !preferencesRepository.isShowHiddenAppsInSearchEnabled()) emptyList()
-            else com.joyal.swyplauncher.ui.util.sortApps(hiddenList, sortOrder, usageMap)
+            else sortApps(hiddenList, sortOrder, usageMap)
 
         val gridSize = preferencesRepository.getGridSize()
         val smart = getSmartAppListUseCase(apps, gridSize, usageMap)
@@ -413,7 +411,7 @@ class LauncherViewModel @Inject constructor(
 
     private fun observeAppChanges() {
         viewModelScope.launch {
-            observeAppChangesUseCase().collect {
+            appRepository.observeAppChanges().collect {
                 // Reload apps when changes detected; the shortcut index is stale too
                 shortcutSearchRepository.invalidate()
                 loadApps()
@@ -584,7 +582,7 @@ class LauncherViewModel @Inject constructor(
                 return ParseResult(null, null, null, buildUnitState(p))
             }
         }
-        val calc = com.joyal.swyplauncher.util.CalculatorUtil.evaluate(input)
+        val calc = CalculatorUtil.evaluate(input)
         return ParseResult(calc, null, null)
     }
 
@@ -747,35 +745,21 @@ class LauncherViewModel @Inject constructor(
             viewModelScope.launch(Dispatchers.Default) {
                 val result = currencyRepository.getRates()
 
-                // Build state, but carefully map it back since we might be doing inverse conversion
-                val newState = when (result) {
-                    is CurrencyRepository.RatesResult.Success -> {
-                        val converted = CurrencyUtil.convert(parsed.amount, parsed.from, parsed.to, result.base, result.rates)
-                        if (converted == null) {
-                            CurrencyResultState(
-                                sourceAmount = if (isSourceChanged) parsed.amount else 0.0, // Error state
-                                targetAmount = if (!isSourceChanged) parsed.amount else null,
-                                error = appContext.getString(R.string.currency_unsupported),
-                                fromCode = if (isSourceChanged) parsed.from else parsed.to,
-                                toCode = if (isSourceChanged) parsed.to else parsed.from
-                            )
-                        } else {
-                            CurrencyResultState(
-                                sourceAmount = if (isSourceChanged) parsed.amount else converted,
-                                targetAmount = if (!isSourceChanged) parsed.amount else converted,
-                                fromCode = if (isSourceChanged) parsed.from else parsed.to,
-                                toCode = if (isSourceChanged) parsed.to else parsed.from
-                            )
-                        }
-                    }
-                    is CurrencyRepository.RatesResult.Error -> CurrencyResultState(
-                        sourceAmount = if (isSourceChanged) parsed.amount else 0.0,
-                        targetAmount = if (!isSourceChanged) parsed.amount else null,
-                        error = result.message,
-                        fromCode = if (isSourceChanged) parsed.from else parsed.to,
-                        toCode = if (isSourceChanged) parsed.to else parsed.from
-                    )
+                val converted = (result as? CurrencyRepository.RatesResult.Success)?.let {
+                    CurrencyUtil.convert(parsed.amount, parsed.from, parsed.to, it.base, it.rates)
                 }
+                // Mapped back onto the source side when this was the inverse conversion
+                val newState = CurrencyResultState(
+                    sourceAmount = if (isSourceChanged) parsed.amount else converted ?: 0.0,
+                    targetAmount = if (isSourceChanged) converted else parsed.amount,
+                    error = when {
+                        result is CurrencyRepository.RatesResult.Error -> result.message
+                        converted == null -> appContext.getString(R.string.currency_unsupported)
+                        else -> null
+                    },
+                    fromCode = if (isSourceChanged) parsed.from else parsed.to,
+                    toCode = if (isSourceChanged) parsed.to else parsed.from
+                )
 
                 // Only commit if the user's current input still matches what was just converted
                 _uiState.update { s ->
@@ -968,7 +952,7 @@ class LauncherViewModel @Inject constructor(
         val apps = _uiState.value.apps
         if (apps.isEmpty()) return@withContext emptyMap()
         val gridSize = preferencesRepository.getGridSize()
-        val usageMap = recordAppUsageUseCase.getUsageMap()
+        val usageMap = appUsageRepository.getUsageMap()
         apps.groupBy { it.firstLetter }
             .mapValues { (_, letterApps) -> getSmartAppListUseCase(letterApps, gridSize, usageMap) }
     }
@@ -1027,7 +1011,7 @@ class LauncherViewModel @Inject constructor(
         val twentyFourHoursAgo = now - (24 * 60 * 60 * 1000)
         return smartApps.firstOrNull()?.let { firstApp ->
             if (firstApp.installTime > twentyFourHoursAgo && 
-                !recordAppUsageUseCase.hasBeenOpened(firstApp.packageName, firstApp.activityName)) {
+                !appUsageRepository.hasBeenOpened(firstApp.getIdentifier())) {
                 firstApp.getIdentifier()
             } else null
         }
@@ -1036,12 +1020,14 @@ class LauncherViewModel @Inject constructor(
     fun launchApp(packageName: String, activityName: String? = null) {
         viewModelScope.launch {
             // Start the app first: recording usage is a disk write and must not delay the launch
-            val result = launchAppUseCase(packageName, activityName)
+            val result = appRepository.launchApp(packageName, activityName)
 
             // Record usage (with activity name for proper tracking). NonCancellable because the
             // sheet dismisses right after a launch, which clears this ViewModel mid-write.
             withContext(NonCancellable) {
-                recordAppUsageUseCase(packageName, activityName)
+                appUsageRepository.recordAppUsage(
+                    if (activityName != null) "$packageName/$activityName" else packageName
+                )
             }
 
             if (result.isFailure) {
@@ -1072,7 +1058,7 @@ class LauncherViewModel @Inject constructor(
             // Launch first; the usage record is a disk write (see launchApp)
             val launched = shortcutSearchRepository.launchShortcut(shortcut)
             withContext(NonCancellable) {
-                recordAppUsageUseCase(shortcut.packageName, null)
+                appUsageRepository.recordAppUsage(shortcut.packageName)
             }
             if (!launched) {
                 _uiState.update {
@@ -1234,7 +1220,7 @@ class LauncherViewModel @Inject constructor(
             targets.forEach { after.remove(it) }
         } else {
             // An app moved to its own category needs no override (and then shows no "reset")
-            val ownCategories = getCachedInstalledAppsUseCase()
+            val ownCategories = appRepository.getCachedInstalledApps()
                 .associateBy({ it.getIdentifier() }, { it.category })
             targets.forEach { id ->
                 if (ownCategories[id] == category) after.remove(id) else after[id] = category
@@ -1264,7 +1250,7 @@ class LauncherViewModel @Inject constructor(
     /** Loads the currently-hidden apps into state so they can be un-hidden. */
     fun getHiddenApps() {
         viewModelScope.launch {
-            val allApps = getInstalledAppsUseCase()
+            val allApps = appRepository.getInstalledApps()
             val hiddenIds = preferencesRepository.getHiddenApps()
             _uiState.update { it.copy(hiddenApps = allApps.filter { app -> app.getIdentifier() in hiddenIds }) }
         }
@@ -1295,7 +1281,7 @@ class LauncherViewModel @Inject constructor(
     
     fun shouldPromptForUsageStatsPermission(): Boolean {
         return !preferencesRepository.hasPromptedForUsageStatsPermission() &&
-               !recordAppUsageUseCase.hasUsageStatsPermission()
+               !appUsageRepository.hasUsageStatsPermission()
     }
     
     fun markUsageStatsPermissionPrompted() {
@@ -1303,7 +1289,7 @@ class LauncherViewModel @Inject constructor(
     }
     
     fun openUsageStatsSettings() {
-        recordAppUsageUseCase.openUsageAccessSettings()
+        appUsageRepository.openUsageAccessSettings()
     }
     
     fun dismissHideAppTooltip() {

@@ -14,13 +14,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.joyal.swyplauncher.data.repository.AppUsageRepository
 import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.ui.components.SwipeDismissContainer
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
+import com.joyal.swyplauncher.domain.repository.AppRepository
 import com.joyal.swyplauncher.domain.repository.IconPackRepository
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
-import com.joyal.swyplauncher.domain.usecase.GetInstalledAppsUseCase
-import com.joyal.swyplauncher.domain.usecase.RecordAppUsageUseCase
 import com.joyal.swyplauncher.ui.screens.IconPackScreen
 import com.joyal.swyplauncher.ui.theme.SwypLauncherTheme
 import com.joyal.swyplauncher.ui.util.sortApps
@@ -40,10 +40,10 @@ class IconPackActivity : AppCompatActivity() {
     lateinit var preferencesRepository: PreferencesRepository
 
     @Inject
-    lateinit var getInstalledAppsUseCase: GetInstalledAppsUseCase
+    lateinit var appRepository: AppRepository
 
     @Inject
-    lateinit var recordAppUsageUseCase: RecordAppUsageUseCase
+    lateinit var appUsageRepository: AppUsageRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,8 +54,8 @@ class IconPackActivity : AppCompatActivity() {
                         onBack = { finish() },
                         iconPackRepository = iconPackRepository,
                         preferencesRepository = preferencesRepository,
-                        getInstalledAppsUseCase = getInstalledAppsUseCase,
-                        recordAppUsageUseCase = recordAppUsageUseCase
+                        appRepository = appRepository,
+                        appUsageRepository = appUsageRepository
                     )
                 }
             }
@@ -71,8 +71,8 @@ private fun IconPackOrchestrator(
     onBack: () -> Unit,
     iconPackRepository: IconPackRepository,
     preferencesRepository: PreferencesRepository,
-    getInstalledAppsUseCase: GetInstalledAppsUseCase,
-    recordAppUsageUseCase: RecordAppUsageUseCase
+    appRepository: AppRepository,
+    appUsageRepository: AppUsageRepository
 ) {
     // Slides in from the right and back out, like the other screens opened from settings
     var isFinishing by remember { mutableStateOf(false) }
@@ -85,8 +85,8 @@ private fun IconPackOrchestrator(
         value = withContext(Dispatchers.IO) {
             val hidden = preferencesRepository.getHiddenApps()
             // Hidden apps stay out of sight here too
-            val visible = getInstalledAppsUseCase().filter { it.getIdentifier() !in hidden }
-            val usage = runCatching { recordAppUsageUseCase.getUsageMap() }.getOrDefault(emptyMap())
+            val visible = appRepository.getInstalledApps().filter { it.getIdentifier() !in hidden }
+            val usage = runCatching { appUsageRepository.getUsageMap() }.getOrDefault(emptyMap())
             IconPackApps(
                 all = visible,
                 // Enough for the largest grid the stage shows (6 columns x 5 rows)

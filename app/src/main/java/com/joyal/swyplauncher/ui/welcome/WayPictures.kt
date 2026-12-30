@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -277,7 +278,7 @@ internal fun AppIconPicture(modifier: Modifier = Modifier) {
 internal fun OpenedPicture(isSwyp: Boolean, modifier: Modifier = Modifier) = Picture(100f, 120f, modifier) {
     pill(Glass, 6f, 3f, 88f, 114f, 17f)
     if (isSwyp) {
-        val phone = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(6f, 3f, 94f, 117f, CornerRadius(17f))) }
+        val phone = Path().apply { addRoundRect(RoundRect(6f, 3f, 94f, 117f, CornerRadius(17f))) }
         clipPath(phone) { drawSheet(6f, 94f, 36f, 117f, 14f, WelcomeColors.GreenText) }
         drawMark(Offset(50f, 84f), 33f, OnGreen)
     } else {

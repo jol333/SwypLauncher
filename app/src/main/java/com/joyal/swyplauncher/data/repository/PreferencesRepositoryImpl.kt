@@ -5,11 +5,15 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.joyal.swyplauncher.data.source.SettingsStore
 import com.joyal.swyplauncher.domain.model.AppIconChoice
+import com.joyal.swyplauncher.domain.model.AppLanguage
+import com.joyal.swyplauncher.domain.model.CustomGesture
 import com.joyal.swyplauncher.domain.model.IconPackIcon
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.MagicWord
+import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.domain.repository.WelcomeStage
+import com.joyal.swyplauncher.util.GestureRecognizer
 import com.joyal.swyplauncher.util.LaunchTargetCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.json.JSONObject
@@ -206,17 +210,17 @@ class PreferencesRepositoryImpl @Inject constructor(
         prefs.edit { putString(KEY_ENABLED_MODES, modes.joinToString(",") { it.name }) }
     }
 
-    override fun getAppSortOrder(): com.joyal.swyplauncher.domain.repository.AppSortOrder {
+    override fun getAppSortOrder(): AppSortOrder {
         return try {
-            com.joyal.swyplauncher.domain.repository.AppSortOrder.valueOf(
-                prefs.getString(KEY_APP_SORT_ORDER, null) ?: com.joyal.swyplauncher.domain.repository.AppSortOrder.NAME.name
+            AppSortOrder.valueOf(
+                prefs.getString(KEY_APP_SORT_ORDER, null) ?: AppSortOrder.NAME.name
             )
         } catch (e: IllegalArgumentException) {
-            com.joyal.swyplauncher.domain.repository.AppSortOrder.NAME
+            AppSortOrder.NAME
         }
     }
 
-    override fun setAppSortOrder(order: com.joyal.swyplauncher.domain.repository.AppSortOrder) {
+    override fun setAppSortOrder(order: AppSortOrder) {
         prefs.edit {
             putString(KEY_APP_SORT_ORDER, order.name)
             remove(KEY_USAGE_SORT_AWAITS_ACCESS)
@@ -290,24 +294,24 @@ class PreferencesRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun getCustomGestures(): List<com.joyal.swyplauncher.domain.model.CustomGesture> {
+    override fun getCustomGestures(): List<CustomGesture> {
         val json = prefs.getString(KEY_CUSTOM_GESTURES, null)
-        return com.joyal.swyplauncher.util.GestureRecognizer.deserialize(json)
+        return GestureRecognizer.deserialize(json)
     }
 
     override fun setCustomGestures(
-        gestures: List<com.joyal.swyplauncher.domain.model.CustomGesture>
+        gestures: List<CustomGesture>
     ) {
-        val json = com.joyal.swyplauncher.util.GestureRecognizer.serialize(gestures)
+        val json = GestureRecognizer.serialize(gestures)
         prefs.edit { putString(KEY_CUSTOM_GESTURES, json) }
     }
 
-    override fun getAppLanguage(): com.joyal.swyplauncher.domain.model.AppLanguage {
+    override fun getAppLanguage(): AppLanguage {
         val code = prefs.getString(KEY_APP_LANGUAGE, null)
-        return com.joyal.swyplauncher.domain.model.AppLanguage.fromCode(code)
+        return AppLanguage.fromCode(code)
     }
 
-    override fun setAppLanguage(language: com.joyal.swyplauncher.domain.model.AppLanguage) {
+    override fun setAppLanguage(language: AppLanguage) {
         prefs.edit { putString(KEY_APP_LANGUAGE, language.code) }
     }
 

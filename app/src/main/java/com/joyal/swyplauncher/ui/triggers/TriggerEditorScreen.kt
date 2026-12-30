@@ -67,6 +67,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
@@ -101,6 +102,7 @@ import com.joyal.swyplauncher.ui.targets.targetSubtitle
 import com.joyal.swyplauncher.ui.targets.targetTitle
 import com.joyal.swyplauncher.ui.theme.BentoColors
 import com.joyal.swyplauncher.ui.settings.BentoTypography
+import com.joyal.swyplauncher.ui.util.smoothPath
 import kotlinx.coroutines.launch
 
 private val PaperShape = RoundedCornerShape(24.dp)
@@ -526,7 +528,7 @@ private fun Modifier.dashedBorder(radius: Dp) = drawBehind {
     drawRoundRect(
         color = Color.White.copy(alpha = 0.25f),
         topLeft = Offset(width / 2, width / 2),
-        size = androidx.compose.ui.geometry.Size(size.width - width, size.height - width),
+        size = Size(size.width - width, size.height - width),
         cornerRadius = CornerRadius(radius.toPx()),
         style = Stroke(width, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))
     )

@@ -1,5 +1,6 @@
 package com.joyal.swyplauncher.ui.screens
 
+import android.content.res.Configuration
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -17,7 +18,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,6 +51,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
@@ -69,10 +74,12 @@ import com.joyal.swyplauncher.domain.model.RecognitionResult
 import com.joyal.swyplauncher.ui.components.LocalAppSelection
 import com.joyal.swyplauncher.ui.components.TooltipAbove
 import com.joyal.swyplauncher.ui.components.animateInputAreaExpansion
+import com.joyal.swyplauncher.ui.util.smoothPath
 import com.joyal.swyplauncher.ui.viewmodel.HandwritingViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.ui.welcome.InkPen
 import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlin.math.PI
 import kotlin.math.cos
@@ -146,7 +153,7 @@ fun HandwritingModeScreen(
     val completedStrokePaths = remember(handwritingState.strokes) {
         handwritingState.strokes
             .filter { it.points.size > 1 }
-            .map { stroke -> createSmoothPath(stroke.points.map { Offset(it.x, it.y) }) }
+            .map { stroke -> smoothPath(stroke.points.map { Offset(it.x, it.y) }) }
     }
 
     // Show toast only once when initialization completes for the first time
@@ -199,7 +206,7 @@ fun HandwritingModeScreen(
             handwritingState.recognizedText.isNotEmpty() || matchedGesture != null
         if (wasSearching && !nowSearching) {
             // Give time for the list to recompose with full app list before scrolling
-            kotlinx.coroutines.delay(50)
+            delay(50)
             gridScrollState.scrollToItem(0)
         }
         wasSearching = nowSearching
@@ -226,7 +233,7 @@ fun HandwritingModeScreen(
         // Only auto-open when the total (apps + shortcuts + targets) is exactly one result
         if (apps.size + shortcuts.size + targets.size != 1) return@LaunchedEffect
         
-        kotlinx.coroutines.delay(300) // Small delay to avoid accidental opens
+        delay(300) // Small delay to avoid accidental opens
         if (selectionActive) return@LaunchedEffect // selection started during the delay
         when {
             apps.size == 1 -> launcherViewModel.launchApp(apps[0].packageName, apps[0].activityName)
@@ -289,7 +296,7 @@ fun HandwritingModeScreen(
     // Orientation detection for responsive layout
     val configuration = LocalConfiguration.current
     val isLandscape =
-        configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     // Set while the welcome story plays this screen; null in the assistant
     val demo = LocalSheetDemo.current
     val canvasHeight = demo?.canvasHeight ?: if (isLandscape) 160.dp else 260.dp
@@ -424,7 +431,7 @@ fun HandwritingModeScreen(
 
             // Draw current path being drawn
             if (currentPath.size > 1) {
-                drawStroke(createSmoothPath(currentPath), 0.22f)
+                drawStroke(smoothPath(currentPath), 0.22f)
             }
         }
 
@@ -481,7 +488,7 @@ fun HandwritingModeScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                androidx.compose.material3.CircularProgressIndicator(
+                                CircularProgressIndicator(
                                     modifier = Modifier.padding(16.dp)
                                 )
                                 Text(
@@ -506,7 +513,7 @@ fun HandwritingModeScreen(
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.error
                                     )
-                                    androidx.compose.material3.Button(
+                                    Button(
                                         onClick = { handwritingViewModel.retryInitialization() }
                                     ) {
                                         Text(stringResource(R.string.retry))
@@ -528,7 +535,7 @@ fun HandwritingModeScreen(
                             // "Scribble here" hint - show only when initialized, no strokes, and not currently drawing
                             if (handwritingState.isInitialized && handwritingState.strokes.isEmpty() && !isDrawing && demo == null) {
                                 Icon(
-                                    imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(
+                                    imageVector = ImageVector.vectorResource(
                                         R.drawable.ic_scribble_here
                                     ),
                                     contentDescription = stringResource(R.string.scribble_here),
@@ -573,7 +580,7 @@ fun HandwritingModeScreen(
                     ) {
                         // Undo button with tooltip
                         TooltipAbove(text = stringResource(R.string.undo)) {
-                            androidx.compose.material3.IconButton(
+                            IconButton(
                                 onClick = {
                                     if (handwritingState.strokes.size == 1) {
                                         // Last stroke - clear everything
@@ -589,7 +596,7 @@ fun HandwritingModeScreen(
                                 enabled = handwritingState.strokes.isNotEmpty()
                             ) {
                                 Icon(
-                                    imageVector = androidx.compose.ui.graphics.vector.ImageVector.vectorResource(
+                                    imageVector = ImageVector.vectorResource(
                                         R.drawable.ic_undo
                                     ),
                                     contentDescription = stringResource(R.string.undo),
@@ -652,7 +659,7 @@ fun HandwritingModeScreen(
                 modifier = resultsModifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                androidx.compose.material3.CircularProgressIndicator()
+                CircularProgressIndicator()
             }
         } else {
             SearchModeResults(
@@ -709,46 +716,6 @@ fun HandwritingModeScreen(
 
 // Ink hue for a point in time: one full turn of the color wheel every 9 seconds
 private fun inkHueAt(nanos: Long): Float = ((nanos / 1_000_000L) % 9000L) / 9000f * 360f
-
-// Helper function to create smooth Bézier curves
-private fun createSmoothPath(points: List<Offset>): Path {
-    val path = Path()
-    if (points.isEmpty()) return path
-
-    if (points.size == 1) {
-        path.moveTo(points[0].x, points[0].y)
-        return path
-    }
-
-    path.moveTo(points[0].x, points[0].y)
-
-    if (points.size == 2) {
-        path.lineTo(points[1].x, points[1].y)
-        return path
-    }
-
-    // Use quadratic Bézier curves for smooth interpolation
-    for (i in 1 until points.size) {
-        val prevPoint = points[i - 1]
-        val currentPoint = points[i]
-
-        // Calculate control point as midpoint
-        val controlX = (prevPoint.x + currentPoint.x) / 2
-        val controlY = (prevPoint.y + currentPoint.y) / 2
-
-        if (i == 1) {
-            path.lineTo(controlX, controlY)
-        } else {
-            path.quadraticTo(prevPoint.x, prevPoint.y, controlX, controlY)
-        }
-
-        if (i == points.size - 1) {
-            path.lineTo(currentPoint.x, currentPoint.y)
-        }
-    }
-
-    return path
-}
 
 // Emit sparkles along the path for a magical feel
 private fun emitSparkles(

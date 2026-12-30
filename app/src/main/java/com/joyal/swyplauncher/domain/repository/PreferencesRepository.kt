@@ -1,6 +1,10 @@
 package com.joyal.swyplauncher.domain.repository
 
+import com.joyal.swyplauncher.domain.model.AppIconChoice
+import com.joyal.swyplauncher.domain.model.AppLanguage
+import com.joyal.swyplauncher.domain.model.CustomGesture
 import com.joyal.swyplauncher.domain.model.LauncherMode
+import com.joyal.swyplauncher.domain.model.MagicWord
 
 interface PreferencesRepository {
     fun hasShownHandwritingInitToast(): Boolean
@@ -90,14 +94,14 @@ interface PreferencesRepository {
     fun setBlurLevel(level: Int)
     
     // Words that show the apps, links, settings screens… chosen for them, in the order made
-    fun getMagicWords(): List<com.joyal.swyplauncher.domain.model.MagicWord>
-    fun setMagicWords(words: List<com.joyal.swyplauncher.domain.model.MagicWord>)
+    fun getMagicWords(): List<MagicWord>
+    fun setMagicWords(words: List<MagicWord>)
 
-    fun getCustomGestures(): List<com.joyal.swyplauncher.domain.model.CustomGesture>
-    fun setCustomGestures(gestures: List<com.joyal.swyplauncher.domain.model.CustomGesture>)
+    fun getCustomGestures(): List<CustomGesture>
+    fun setCustomGestures(gestures: List<CustomGesture>)
 
-    fun getAppLanguage(): com.joyal.swyplauncher.domain.model.AppLanguage
-    fun setAppLanguage(language: com.joyal.swyplauncher.domain.model.AppLanguage)
+    fun getAppLanguage(): AppLanguage
+    fun setAppLanguage(language: AppLanguage)
 
     // Conversion categories: which categories are enabled in assistant search results.
     // Returns null on first launch (meaning all enabled); otherwise the persisted set.
@@ -115,8 +119,8 @@ interface PreferencesRepository {
 
     // Icons picked for individual apps from the long-press menu, keyed by app identifier.
     // Read and written through IconPackRepository, which caches the parsed map.
-    fun getAppIconChoices(): Map<String, com.joyal.swyplauncher.domain.model.AppIconChoice>
-    fun setAppIconChoices(choices: Map<String, com.joyal.swyplauncher.domain.model.AppIconChoice>)
+    fun getAppIconChoices(): Map<String, AppIconChoice>
+    fun setAppIconChoices(choices: Map<String, AppIconChoice>)
 
     // Currency rates cache (base currency + rates JSON + fetched timestamp)
     fun getCurrencyRatesJson(): String?

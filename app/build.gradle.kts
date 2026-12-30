@@ -141,7 +141,6 @@ dependencies {
     
     // Glance (App Widgets)
     implementation(libs.glance.appwidget)
-    implementation(libs.glance.material3)
     // Glance's WorkManager, declared directly for LauncherApplication's on-demand initialization and
     // AppWorkerFactory (-ktx: Glance's worker extends CoroutineWorker)
     implementation(libs.androidx.work.runtime)

@@ -169,7 +169,7 @@ private fun CurrencyInputRow(
     onFocusChange: (Boolean) -> Unit,
     isLoading: Boolean,
     numberRegex: Regex,
-    locale: java.util.Locale
+    locale: Locale
 ) {
     var textFieldValue by remember(valueText) {
         mutableStateOf(TextFieldValue(text = valueText, selection = TextRange(valueText.length)))

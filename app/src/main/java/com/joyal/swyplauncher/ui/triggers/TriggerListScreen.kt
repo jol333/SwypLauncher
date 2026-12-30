@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joyal.swyplauncher.R
+import com.joyal.swyplauncher.domain.model.ContactAction
 import com.joyal.swyplauncher.domain.model.LaunchTarget
 import com.joyal.swyplauncher.domain.model.NormalizedPoint
 import com.joyal.swyplauncher.domain.model.TargetProblem
@@ -347,7 +348,7 @@ private fun TriggerDemo(isWord: Boolean, word: String, cornerRadius: Float) {
 
 private val DemoTargets = listOf(
     LaunchTarget.Settings("wifi"),
-    LaunchTarget.Contact("Amma", "", null, com.joyal.swyplauncher.domain.model.ContactAction.CALL),
+    LaunchTarget.Contact("Amma", "", null, ContactAction.CALL),
     LaunchTarget.File("", "a.pdf", null)
 )
 

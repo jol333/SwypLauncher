@@ -2,9 +2,16 @@ package com.joyal.swyplauncher.ui
 
 import android.content.Intent
 
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.graphics.RectF
 import android.os.Bundle
+import android.os.Handler
 import android.os.SystemClock
 import android.view.RoundedCorner
+import android.view.Window
+import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -26,6 +33,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -90,6 +98,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -106,6 +115,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
@@ -118,10 +128,19 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.joyal.swyplauncher.R
+import com.joyal.swyplauncher.SettingsActivity
 import com.joyal.swyplauncher.domain.model.LaunchTarget
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.TriggerRef
+import com.joyal.swyplauncher.domain.repository.IconPackRepository
+import com.joyal.swyplauncher.domain.repository.LaunchTargetRepository
+import com.joyal.swyplauncher.domain.repository.PreferencesRepository
+import com.joyal.swyplauncher.domain.repository.ShortcutSearchRepository
+import com.joyal.swyplauncher.ui.components.UsageAccessDialog
+import com.joyal.swyplauncher.ui.screens.AppSelectionHost
 import com.joyal.swyplauncher.ui.screens.HandwritingModeScreen
+import com.joyal.swyplauncher.ui.screens.HiddenAppsScreen
+import com.joyal.swyplauncher.ui.screens.IconPickerScreen
 import com.joyal.swyplauncher.ui.screens.IndexModeScreen
 import com.joyal.swyplauncher.ui.screens.KeyboardModeScreen
 import com.joyal.swyplauncher.ui.screens.VoiceModeScreen
@@ -151,6 +170,7 @@ import com.joyal.swyplauncher.ui.welcome.AssistPractice
 import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
 import dagger.hilt.android.AndroidEntryPoint
 import androidx.lifecycle.lifecycleScope
+import java.util.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -167,16 +187,16 @@ class AssistActivity : AppCompatActivity() {
     private var hasResumedOnce = false
 
     @Inject
-    lateinit var preferencesRepository: com.joyal.swyplauncher.domain.repository.PreferencesRepository
+    lateinit var preferencesRepository: PreferencesRepository
 
     @Inject
-    lateinit var launchTargetRepository: com.joyal.swyplauncher.domain.repository.LaunchTargetRepository
+    lateinit var launchTargetRepository: LaunchTargetRepository
 
     @Inject
-    lateinit var shortcutSearchRepository: com.joyal.swyplauncher.domain.repository.ShortcutSearchRepository
+    lateinit var shortcutSearchRepository: ShortcutSearchRepository
 
     @Inject
-    lateinit var iconPackRepository: com.joyal.swyplauncher.domain.repository.IconPackRepository
+    lateinit var iconPackRepository: IconPackRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -195,15 +215,15 @@ class AssistActivity : AppCompatActivity() {
         // Make this activity appear as an overlay
         window.apply {
             setFlags(
-                android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-                android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
             )
             setFlags(
-                android.view.WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
-                android.view.WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
             )
             // Ensure keyboard adjusts properly without resizing the window
-            setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         }
 
         // The mode asked for by the widget or a launcher shortcut, before the first frame: the sheet
@@ -276,7 +296,7 @@ class AssistActivity : AppCompatActivity() {
         }
 
         // Defer window blur setup to after composition to reduce startup blocking time
-        android.os.Handler(mainLooper).post {
+        Handler(mainLooper).post {
             setupWindowBlur()
         }
     }
@@ -299,7 +319,7 @@ class AssistActivity : AppCompatActivity() {
             val blurLevel = preferencesRepository.getBlurLevel()
             window.setBackgroundBlurRadius(blurLevel)
             window.setBackgroundDrawableResource(android.R.color.transparent)
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             val attributes = window.attributes
             attributes.setBlurBehindRadius(blurLevel)
             window.attributes = attributes
@@ -308,7 +328,7 @@ class AssistActivity : AppCompatActivity() {
             val attributes = window.attributes
             attributes.setBlurBehindRadius(0)
             attributes.flags =
-                attributes.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+                attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
             window.attributes = attributes
         }
     }
@@ -318,10 +338,10 @@ class AssistActivity : AppCompatActivity() {
 fun AssistantScreen(
     onDismiss: () -> Unit,
     activity: AppCompatActivity,
-    preferencesRepository: com.joyal.swyplauncher.domain.repository.PreferencesRepository,
+    preferencesRepository: PreferencesRepository,
     // Opens the magic word or gesture editor for apps
     onNewTrigger: (TriggerKind, TriggerEditorRequest.New) -> Unit,
-    iconPackRepository: com.joyal.swyplauncher.domain.repository.IconPackRepository,
+    iconPackRepository: IconPackRepository,
     iconPicker: AppIconPicker,
     appSelection: AppSelectionState,
     menuStage: ContextMenuStage,
@@ -365,7 +385,7 @@ fun AssistantScreen(
     val initialMode = remember { selectedMode }
 
     val configuration = LocalConfiguration.current
-    val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     val minSheetFraction = if (isLandscape) 0.90f else 0.64f
     val maxSheetFraction = 1f
@@ -401,9 +421,9 @@ fun AssistantScreen(
 
     val cornerRadius = remember {
         val topLeft =
-            view.display?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0
+            view.display?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0
         val topRight =
-            view.display?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_RIGHT)?.radius ?: 0
+            view.display?.getRoundedCorner(RoundedCorner.POSITION_TOP_RIGHT)?.radius ?: 0
         val radiusPx = max(topLeft, topRight)
         if (radiusPx > 0) (radiusPx / view.resources.displayMetrics.density).dp else 24.dp
     }
@@ -755,7 +775,7 @@ fun AssistantScreen(
 
                         val biometricPrompt = remember {
                             val executor = ContextCompat.getMainExecutor(activity)
-                            androidx.biometric.BiometricPrompt(
+                            BiometricPrompt(
                                 activity,
                                 executor,
                                 object : BiometricPrompt.AuthenticationCallback() {
@@ -785,12 +805,12 @@ fun AssistantScreen(
                             val window = activity.window
                             if (showHiddenApps) {
                                 window?.addFlags(
-                                    android.view.WindowManager.LayoutParams.FLAG_SECURE
+                                    WindowManager.LayoutParams.FLAG_SECURE
                                 )
                             }
                             onDispose {
                                 window?.clearFlags(
-                                    android.view.WindowManager.LayoutParams.FLAG_SECURE
+                                    WindowManager.LayoutParams.FLAG_SECURE
                                 )
                             }
                         }
@@ -816,7 +836,7 @@ fun AssistantScreen(
                                         WindowInsets.statusBars.getTop(this).toDp() + 8.dp
                                     }
                                     val leftSystemInset = with(LocalDensity.current) {
-                                        WindowInsets.systemBars.getLeft(this, androidx.compose.ui.unit.LayoutDirection.Ltr).toDp()
+                                        WindowInsets.systemBars.getLeft(this, LayoutDirection.Ltr).toDp()
                                     }
                                     VerticalModeSwitcher(
                                         selectedMode = selectedMode,
@@ -961,7 +981,7 @@ fun AssistantScreen(
                             }
 
                             // Multi-select action bar, Undo pill and category dialog
-                            com.joyal.swyplauncher.ui.screens.AppSelectionHost(
+                            AppSelectionHost(
                                 selection = appSelection,
                                 launcherViewModel = launcherViewModel,
                                 selectedMode = selectedMode,
@@ -977,7 +997,7 @@ fun AssistantScreen(
                                 enter = slideInVertically(tween(400, easing = EaseOut)) { it },
                                 exit = slideOutVertically(tween(350, easing = EaseIn)) { it }
                             ) {
-                                com.joyal.swyplauncher.ui.screens.HiddenAppsScreen(
+                                HiddenAppsScreen(
                                     onDismiss = { showHiddenApps = false },
                                     launcherViewModel = launcherViewModel
                                 )
@@ -988,7 +1008,11 @@ fun AssistantScreen(
             }
 
             if (showUsageStatsPrompt) {
-                UsageStatsPermissionPromptDialog(
+                UsageAccessDialog(
+                    title = R.string.usage_stats_prompt_title,
+                    message = R.string.usage_stats_prompt_message,
+                    grantLabel = R.string.allow,
+                    dismissLabel = R.string.not_now,
                     onDismiss = {
                         showUsageStatsPrompt = false
                         launcherViewModel.markUsageStatsPermissionPrompted()
@@ -1028,7 +1052,7 @@ fun AssistantScreen(
         ) {
             val iconCornerRadius by launcherViewModel.cornerRadius.collectAsState()
             iconPicker.app?.let { app ->
-                com.joyal.swyplauncher.ui.screens.IconPickerScreen(
+                IconPickerScreen(
                     app = app,
                     iconPackRepository = iconPackRepository,
                     cornerRadius = iconCornerRadius,
@@ -1039,30 +1063,6 @@ fun AssistantScreen(
     }
 }
 
-@Composable
-fun UsageStatsPermissionPromptDialog(
-    onDismiss: () -> Unit,
-    onGrantPermission: () -> Unit
-) {
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.usage_stats_prompt_title)) },
-        text = {
-            Text(stringResource(R.string.usage_stats_prompt_message))
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onGrantPermission) {
-                Text(stringResource(R.string.allow))
-            }
-        },
-        dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.not_now))
-            }
-        }
-    )
-}
-
 // How far up the sheet must be dragged (as a part of the screen's height) to reveal a deferred app list
 private const val REVEAL_DRAG_FRACTION = 0.06f
 
@@ -1070,13 +1070,13 @@ private const val REVEAL_DRAG_FRACTION = 0.06f
 private const val PICKER_BLUR_STEPS = 5
 
 /** Blurs everything under this window by [radius] pixels; 0 turns the blur off. */
-private fun android.view.Window.setBlurBehind(radius: Int) {
+private fun Window.setBlurBehind(radius: Int) {
     val params = attributes
     params.blurBehindRadius = radius
     params.flags = if (radius > 0) {
-        params.flags or android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
     } else {
-        params.flags and android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+        params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
     }
     attributes = params
 }
@@ -1088,7 +1088,7 @@ private fun android.view.Window.setBlurBehind(radius: Int) {
  */
 @Composable
 private fun rememberEffectiveBlurEnabled(
-    preferencesRepository: com.joyal.swyplauncher.domain.repository.PreferencesRepository
+    preferencesRepository: PreferencesRepository
 ): Boolean {
     val userBlurPref = remember { preferencesRepository.isBackgroundBlurEnabled() }
     if (!userBlurPref) return false
@@ -1113,7 +1113,7 @@ private fun rememberNoiseBrush(): ShaderBrush {
 private val noiseImageBitmap by lazy {
     val noiseSize = 128
     val pixels = IntArray(noiseSize * noiseSize)
-    val random = java.util.Random(42) // Fixed seed for consistent pattern
+    val random = Random(42) // Fixed seed for consistent pattern
 
     for (x in 0 until noiseSize) {
         for (y in 0 until noiseSize) {
@@ -1128,11 +1128,11 @@ private val noiseImageBitmap by lazy {
         }
     }
 
-    android.graphics.Bitmap.createBitmap(
+    Bitmap.createBitmap(
         pixels,
         noiseSize,
         noiseSize,
-        android.graphics.Bitmap.Config.ARGB_8888
+        Bitmap.Config.ARGB_8888
     ).asImageBitmap()
 }
 
@@ -1140,7 +1140,7 @@ private val noiseImageBitmap by lazy {
 
 @Composable
 private fun InvertedCorners(
-    cornerRadius: androidx.compose.ui.unit.Dp,
+    cornerRadius: Dp,
     backgroundColor: Color,
     onDismiss: () -> Unit
 ) {
@@ -1212,7 +1212,7 @@ fun ModeSwitcher(
                 context.startActivity(
                     Intent(
                         context,
-                        com.joyal.swyplauncher.SettingsActivity::class.java
+                        SettingsActivity::class.java
                     ).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK
                     })
@@ -1312,11 +1312,11 @@ fun RowScope.ModeButton(
                     modeButtonMorph.toPath(morphProgress.value, androidPath)
                 }
 
-                val bounds = android.graphics.RectF()
+                val bounds = RectF()
                 androidPath.computeBounds(bounds, true)
                 val scale = size.minDimension / maxOf(bounds.width(), bounds.height())
 
-                android.graphics.Matrix().apply {
+                Matrix().apply {
                     setScale(scale, scale)
                     postTranslate(
                         (size.width - bounds.width() * scale) / 2f - bounds.left * scale,
@@ -1337,7 +1337,7 @@ fun RowScope.ModeButton(
                             drawPath(
                                 composePath,
                                 color = Color.White.copy(alpha = 0.2f),
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f)
+                                style = Stroke(width = 2f)
                             )
                         }
                     }
@@ -1372,7 +1372,7 @@ fun VerticalModeSwitcher(
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
     ) {
         val allModes = listOf(
             Triple(R.drawable.ic_handwriting, stringResource(R.string.mode_draw), LauncherMode.HANDWRITING),
@@ -1403,7 +1403,7 @@ fun VerticalModeSwitcher(
                 context.startActivity(
                     Intent(
                         context,
-                        com.joyal.swyplauncher.SettingsActivity::class.java
+                        SettingsActivity::class.java
                     ).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK
                     })
@@ -1480,11 +1480,11 @@ fun ColumnScope.VerticalModeButton(
                     modeButtonMorph.toPath(morphProgress.value, androidPath)
                 }
 
-                val bounds = android.graphics.RectF()
+                val bounds = RectF()
                 androidPath.computeBounds(bounds, true)
                 val scale = size.minDimension / maxOf(bounds.width(), bounds.height())
 
-                android.graphics.Matrix().apply {
+                Matrix().apply {
                     setScale(scale, scale)
                     postTranslate(
                         (size.width - bounds.width() * scale) / 2f - bounds.left * scale,
@@ -1503,7 +1503,7 @@ fun ColumnScope.VerticalModeButton(
                             drawPath(
                                 composePath,
                                 color = Color.White.copy(alpha = 0.2f),
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f)
+                                style = Stroke(width = 2f)
                             )
                         }
                     }
@@ -1554,7 +1554,7 @@ class InvertedCornerShapeTopRight : Shape {
 fun HideAppTooltip(
     onDismiss: () -> Unit,
     isBlurEnabled: Boolean,
-    caretOffsetFromRight: androidx.compose.ui.unit.Dp,
+    caretOffsetFromRight: Dp,
     modifier: Modifier = Modifier
 ) {
     rememberCoroutineScope()

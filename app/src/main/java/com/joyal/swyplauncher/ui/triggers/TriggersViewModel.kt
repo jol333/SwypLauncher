@@ -17,12 +17,12 @@ import com.joyal.swyplauncher.domain.model.ShortcutSearchItem
 import com.joyal.swyplauncher.domain.model.TargetProblem
 import com.joyal.swyplauncher.domain.model.TriggerRef
 import com.joyal.swyplauncher.domain.model.matching
+import com.joyal.swyplauncher.domain.repository.AppRepository
 import com.joyal.swyplauncher.domain.repository.LaunchTargetRepository
 import com.joyal.swyplauncher.domain.repository.LaunchTargetRepository.LinkHandler
 import com.joyal.swyplauncher.domain.repository.LaunchTargetRepository.PickedFile
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.domain.repository.ShortcutSearchRepository
-import com.joyal.swyplauncher.domain.usecase.GetInstalledAppsUseCase
 import com.joyal.swyplauncher.ui.targets.withTidyName
 import com.joyal.swyplauncher.util.GestureRecognizer
 import com.joyal.swyplauncher.util.LinkParser
@@ -75,7 +75,7 @@ class TriggersViewModel @Inject constructor(
     private val preferences: PreferencesRepository,
     private val targetRepository: LaunchTargetRepository,
     private val shortcutRepository: ShortcutSearchRepository,
-    private val getInstalledApps: GetInstalledAppsUseCase,
+    private val appRepository: AppRepository,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
@@ -174,7 +174,7 @@ class TriggersViewModel @Inject constructor(
         checkTargets()
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
-            val installed = runCatching { getInstalledApps() }.getOrDefault(emptyList())
+            val installed = runCatching { appRepository.getInstalledApps() }.getOrDefault(emptyList())
             ensureActive() // Cancelled by the next refresh: it found nothing because it was stopped
             // Hidden ones only where results show them too
             val hidden = if (preferences.isShowHiddenAppsInSearchEnabled()) emptySet() else preferences.getHiddenApps()

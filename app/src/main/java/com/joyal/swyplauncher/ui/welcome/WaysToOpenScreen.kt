@@ -1,5 +1,6 @@
 package com.joyal.swyplauncher.ui.welcome
 
+import android.app.Application
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -170,7 +171,7 @@ internal fun WaysToOpenScreen(
         }
     }
     DisposableEffect(step == Step.TRY || step == Step.WHAT_OPENED) {
-        val application = context.applicationContext as android.app.Application
+        val application = context.applicationContext as Application
         val watcher = AssistWatcher { hasWorked = true }
         val isPractice = step == Step.TRY || step == Step.WHAT_OPENED
         AssistPractice.isActive = isPractice

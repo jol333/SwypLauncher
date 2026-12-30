@@ -15,6 +15,8 @@ import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOption
 import com.google.mlkit.vision.digitalink.recognition.Ink
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.InkStroke
+import com.joyal.swyplauncher.domain.repository.MLKitRepository
+import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.util.MlKitInitializer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -32,8 +34,8 @@ import kotlin.coroutines.resume
 @Singleton
 class MLKitDataSource @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val preferencesRepository: com.joyal.swyplauncher.domain.repository.PreferencesRepository
-) : com.joyal.swyplauncher.domain.repository.MLKitRepository {
+    private val preferencesRepository: PreferencesRepository
+) : MLKitRepository {
     @Volatile
     private var digitalInkRecognizer: DigitalInkRecognizer? = null
     private var speechRecognizer: SpeechRecognizer? = null

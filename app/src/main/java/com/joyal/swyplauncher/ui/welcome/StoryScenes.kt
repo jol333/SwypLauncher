@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PathOperation
@@ -273,7 +274,7 @@ internal class StoryScenes(
                 addPath(
                     Path().apply {
                         addPath(SwypMark.star)
-                        transform(androidx.compose.ui.graphics.Matrix().apply { scale(size, size) })
+                        transform(Matrix().apply { scale(size, size) })
                     },
                     center
                 )

@@ -1,6 +1,9 @@
 package com.joyal.swyplauncher.util
 
 import android.content.Context
+import android.content.res.Resources
+import android.icu.util.ULocale
+import android.telephony.TelephonyManager
 import com.joyal.swyplauncher.R
 import java.math.RoundingMode
 import java.util.Locale
@@ -38,7 +41,7 @@ object UnitUtil {
     fun detectRegion(context: Context): Region {
         val country = systemCountry(context)
         // Find the native, default language for this country using ICU
-        val uLocale = android.icu.util.ULocale.addLikelySubtags(android.icu.util.ULocale("und", country))
+        val uLocale = ULocale.addLikelySubtags(ULocale("und", country))
         return Region(
             imperial = country in imperialCountries,
             indian = country == "IN",
@@ -51,12 +54,12 @@ object UnitUtil {
         val candidates = buildList {
             runCatching {
                 val tm = context.getSystemService(Context.TELEPHONY_SERVICE)
-                    as? android.telephony.TelephonyManager
+                    as? TelephonyManager
                 tm?.simCountryIso?.takeIf { it.isNotBlank() }?.let { add(it.uppercase()) }
                 tm?.networkCountryIso?.takeIf { it.isNotBlank() }?.let { add(it.uppercase()) }
             }
             runCatching {
-                val sys = android.content.res.Resources.getSystem().configuration.locales
+                val sys = Resources.getSystem().configuration.locales
                 for (i in 0 until sys.size()) sys.get(i)?.country?.takeIf { it.isNotBlank() }?.let { add(it.uppercase()) }
             }
             Locale.getDefault().country.takeIf { it.isNotBlank() }?.let { add(it.uppercase()) }

@@ -59,19 +59,28 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.joyal.swyplauncher.CustomGesturesActivity
+import com.joyal.swyplauncher.IconPackActivity
+import com.joyal.swyplauncher.ModeOrderDialogContent
 import com.joyal.swyplauncher.R
+import com.joyal.swyplauncher.ShortcutsActivity
+import com.joyal.swyplauncher.SortOrderDialogContent
 import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.domain.model.IconPackInfo
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.ui.theme.BentoColors
+import com.joyal.swyplauncher.ui.util.rememberSystemBlurSupported
+import com.joyal.swyplauncher.util.LocaleManager
 import com.joyal.swyplauncher.util.UsageStatsHelper
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -149,7 +158,7 @@ fun BentoSettingsScreen(
     }
     var blurLevel by remember { mutableIntStateOf(preferencesRepository.getBlurLevel()) }
     // Hide the Visual Effects section on devices where cross-window blur is disabled
-    val systemBlurSupported = com.joyal.swyplauncher.ui.util.rememberSystemBlurSupported()
+    val systemBlurSupported = rememberSystemBlurSupported()
     
     // Language state
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -285,10 +294,6 @@ fun BentoSettingsScreen(
         label = "launchOptionsOffset"
     )
 
-    // App shortcuts and Gestures don't have morphing dialogs, so no offsets are needed.
-    val appShortcutsOffset = 0f
-    val gesturesOffset = 0f
-
 
 
     Box(
@@ -355,7 +360,7 @@ fun BentoSettingsScreen(
                                     text = stringResource(R.string.set_as_default_assistant),
                                     color = BentoColors.TextPrimary,
                                     style = BentoTypography.bodyMedium,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    textAlign = TextAlign.Center
                                 )
                             }
 
@@ -448,7 +453,7 @@ fun BentoSettingsScreen(
                             context.startActivity(
                                 Intent(
                                     context,
-                                    com.joyal.swyplauncher.IconPackActivity::class.java
+                                    IconPackActivity::class.java
                                 )
                             )
                         },
@@ -602,12 +607,11 @@ fun BentoSettingsScreen(
                             context.startActivity(
                                 Intent(
                                     context,
-                                    com.joyal.swyplauncher.ShortcutsActivity::class.java
+                                    ShortcutsActivity::class.java
                                 )
                             )
                         },
-                        modifier = Modifier.weight(1f),
-                        offsetX = appShortcutsOffset
+                        modifier = Modifier.weight(1f)
                     )
                     CustomGesturesCard(
                         count = gesturesCount,
@@ -616,12 +620,11 @@ fun BentoSettingsScreen(
                             context.startActivity(
                                 Intent(
                                     context,
-                                    com.joyal.swyplauncher.CustomGesturesActivity::class.java
+                                    CustomGesturesActivity::class.java
                                 )
                             )
                         },
-                        modifier = Modifier.weight(1f),
-                        offsetX = gesturesOffset
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -637,7 +640,7 @@ fun BentoSettingsScreen(
 
                     Spacer(Modifier.height(48.dp))
 
-                    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+                    val uriHandler = LocalUriHandler.current
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -740,10 +743,10 @@ fun BentoSettingsScreen(
             cardBounds = launchModesCardBounds,
             onDismiss = { showModeOrderDialog = false },
             cardContent = {
-                com.joyal.swyplauncher.ui.settings.LaunchModesCardContent(count = enabledModesCount)
+                LaunchModesCardContent(count = enabledModesCount)
             },
             popupContent = {
-                com.joyal.swyplauncher.ModeOrderDialogContent(
+                ModeOrderDialogContent(
                     preferencesRepository = preferencesRepository,
                     onDismiss = { showModeOrderDialog = false },
                     onSave = { newCount -> enabledModesCount = newCount }
@@ -758,10 +761,10 @@ fun BentoSettingsScreen(
             cardBounds = sortAppsCardBounds,
             onDismiss = { showSortOrderDialog = false },
             cardContent = {
-                com.joyal.swyplauncher.ui.settings.SortAppsByCardContent(sortOrder = appSortOrder)
+                SortAppsByCardContent(sortOrder = appSortOrder)
             },
             popupContent = {
-                com.joyal.swyplauncher.SortOrderDialogContent(
+                SortOrderDialogContent(
                     currentOrder = appSortOrder,
                     onDismiss = { showSortOrderDialog = false },
                     onSelect = { order ->
@@ -782,7 +785,7 @@ fun BentoSettingsScreen(
             cardBounds = languageCardBounds,
             onDismiss = { showLanguageDialog = false },
             cardContent = {
-                com.joyal.swyplauncher.ui.settings.LanguageCardContent(currentLanguage = currentLanguage)
+                LanguageCardContent(currentLanguage = currentLanguage)
             },
             popupContent = {
                 LanguageDialogContent(
@@ -791,7 +794,7 @@ fun BentoSettingsScreen(
                     onSelect = { language ->
                         currentLanguage = language
                         preferencesRepository.setAppLanguage(language)
-                        com.joyal.swyplauncher.util.LocaleManager.applyLanguage(language)
+                        LocaleManager.applyLanguage(language)
                         onLanguageChanged()
                         showLanguageDialog = false
                     }
@@ -806,7 +809,7 @@ fun BentoSettingsScreen(
             cardBounds = launchOptionsCardBounds,
             onDismiss = { showLaunchOptionsDialog = false },
             cardContent = {
-                com.joyal.swyplauncher.ui.settings.LaunchOptionsCardContent()
+                LaunchOptionsCardContent()
             },
             maxPopupWidth = 352.dp,
             maxHeightFraction = 0.86f,

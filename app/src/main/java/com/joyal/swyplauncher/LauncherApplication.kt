@@ -8,7 +8,12 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
+import com.joyal.swyplauncher.data.repository.AppUsageRepository
 import com.joyal.swyplauncher.domain.model.AppChangeEvent
+import com.joyal.swyplauncher.domain.repository.AppRepository
+import com.joyal.swyplauncher.domain.repository.IconPackRepository
+import com.joyal.swyplauncher.domain.repository.MLKitRepository
+import com.joyal.swyplauncher.domain.usecase.DownloadHandwritingModelUseCase
 import com.joyal.swyplauncher.ui.util.AppIconFetcher
 import com.joyal.swyplauncher.ui.util.AppIconPreviewFetcher
 import com.joyal.swyplauncher.ui.util.AppIconPreviewKeyer
@@ -18,6 +23,7 @@ import com.joyal.swyplauncher.ui.util.IconPackIconKeyer
 import com.joyal.swyplauncher.util.AppWorkerFactory
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,20 +38,20 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory, Configu
     // repositories behind them there (receivers, DataStore, prefs) is paid on every process start,
     // including the background ones low-end phones report as ANRs. The background work below
     // creates them instead.
-    @javax.inject.Inject
-    lateinit var downloadHandwritingModelUseCase: Lazy<com.joyal.swyplauncher.domain.usecase.DownloadHandwritingModelUseCase>
+    @Inject
+    lateinit var downloadHandwritingModelUseCase: Lazy<DownloadHandwritingModelUseCase>
 
-    @javax.inject.Inject
-    lateinit var mlKitRepository: Lazy<com.joyal.swyplauncher.domain.repository.MLKitRepository>
+    @Inject
+    lateinit var mlKitRepository: Lazy<MLKitRepository>
 
-    @javax.inject.Inject
-    lateinit var appRepository: Lazy<com.joyal.swyplauncher.domain.repository.AppRepository>
+    @Inject
+    lateinit var appRepository: Lazy<AppRepository>
 
-    @javax.inject.Inject
-    lateinit var recordAppUsageUseCase: Lazy<com.joyal.swyplauncher.domain.usecase.RecordAppUsageUseCase>
+    @Inject
+    lateinit var appUsageRepository: Lazy<AppUsageRepository>
 
-    @javax.inject.Inject
-    lateinit var iconPackRepository: Lazy<com.joyal.swyplauncher.domain.repository.IconPackRepository>
+    @Inject
+    lateinit var iconPackRepository: Lazy<IconPackRepository>
 
     // Process-lifetime scope for fire-and-forget startup work (lives as long as the process).
     private val appScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
@@ -91,7 +97,7 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory, Configu
         }
         appScope.launch {
             try {
-                recordAppUsageUseCase.get().prewarm()
+                appUsageRepository.get().prewarm()
             } catch (e: Exception) {
                 // Computed on demand instead.
             }

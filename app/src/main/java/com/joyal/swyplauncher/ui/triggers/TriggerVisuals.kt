@@ -26,7 +26,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -50,6 +49,7 @@ import com.joyal.swyplauncher.ui.targets.TargetIcon
 import com.joyal.swyplauncher.ui.targets.targetTitle
 import com.joyal.swyplauncher.ui.theme.BentoColors
 import com.joyal.swyplauncher.ui.settings.BentoTypography
+import com.joyal.swyplauncher.ui.util.smoothPath
 
 internal val InkBrush = Brush.linearGradient(listOf(BentoColors.AccentGreenLight, BentoColors.AccentGreen))
 internal val InkPaper = Color(0xFF0E0E0E)
@@ -85,17 +85,6 @@ internal fun InkPreview(strokes: List<List<NormalizedPoint>>, strokeWidth: Dp, m
             )
         }
     }
-}
-
-internal fun smoothPath(points: List<Offset>): Path = Path().apply {
-    if (points.isEmpty()) return@apply
-    moveTo(points[0].x, points[0].y)
-    for (i in 1 until points.size) {
-        val from = points[i - 1]
-        val middle = (from + points[i]) / 2f
-        if (i == 1) lineTo(middle.x, middle.y) else quadraticTo(from.x, from.y, middle.x, middle.y)
-    }
-    lineTo(points.last().x, points.last().y)
 }
 
 private val MiniIconSize = 34.dp

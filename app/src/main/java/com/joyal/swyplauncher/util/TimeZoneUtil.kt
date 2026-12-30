@@ -1,10 +1,14 @@
 package com.joyal.swyplauncher.util
 
 import android.content.Context
+import android.content.res.Resources
+import android.telephony.TelephonyManager
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 
 /**
@@ -70,12 +74,12 @@ object TimeZoneUtil {
         val candidates = buildList {
             runCatching {
                 val tm = context.getSystemService(Context.TELEPHONY_SERVICE)
-                    as? android.telephony.TelephonyManager
+                    as? TelephonyManager
                 tm?.simCountryIso?.takeIf { it.isNotBlank() }?.let { add(it.uppercase()) }
                 tm?.networkCountryIso?.takeIf { it.isNotBlank() }?.let { add(it.uppercase()) }
             }
             runCatching {
-                val sys = android.content.res.Resources.getSystem().configuration.locales
+                val sys = Resources.getSystem().configuration.locales
                 for (i in 0 until sys.size()) sys.get(i)?.country?.takeIf { it.isNotBlank() }
                     ?.let { add(it.uppercase()) }
             }
@@ -418,7 +422,7 @@ object TimeZoneUtil {
         ref: Ref,
         instant: Instant,
         formatPref: FormatPref,
-        anchorDate: java.time.LocalDate
+        anchorDate: LocalDate
     ): List<Row> {
         val hint = countryHint(ref)
         return zonesOf(ref).map { z -> toRow(z.zoneId, z.city, hint, instant, formatPref, anchorDate) }
@@ -430,7 +434,7 @@ object TimeZoneUtil {
         countryHint: String?,
         instant: Instant,
         formatPref: FormatPref,
-        anchorDate: java.time.LocalDate
+        anchorDate: LocalDate
     ): Row {
         val zid = ZoneId.of(zoneId)
         val zdt = instant.atZone(zid)
@@ -482,8 +486,8 @@ object TimeZoneUtil {
         return runCatching {
             val inDst = ZoneId.of(zoneId).rules.isDaylightSavings(instant)
             TimeZoneData.abbrevFor(zoneId, inDst)?.let { return it }
-            val tz = java.util.TimeZone.getTimeZone(zoneId)
-            val name = tz.getDisplayName(inDst, java.util.TimeZone.SHORT, Locale.US) ?: ""
+            val tz = TimeZone.getTimeZone(zoneId)
+            val name = tz.getDisplayName(inDst, TimeZone.SHORT, Locale.US) ?: ""
             if (name.isEmpty() || name.startsWith("GMT") || name.startsWith("+") || name.startsWith("-")) "" else name
         }.getOrDefault("")
     }

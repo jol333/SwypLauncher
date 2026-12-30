@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import coil3.SingletonImageLoader
@@ -93,7 +94,7 @@ fun AmbientBackdrop(
 }
 
 // One pool of light; position is a fraction of the box, radius a fraction of its shorter edge.
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.pool(
+private fun DrawScope.pool(
     color: Color,
     alpha: Float,
     x: Float,

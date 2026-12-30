@@ -40,11 +40,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.ui.components.LocalAppSelection
 import com.joyal.swyplauncher.ui.viewmodel.KeyboardViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
+import kotlinx.coroutines.delay
 
 @Composable
 fun KeyboardModeScreen(
@@ -86,7 +88,7 @@ fun KeyboardModeScreen(
         if (isActive) {
             // Add delay only when switching modes (not initial mode)
             if (!isInitialMode) {
-                kotlinx.coroutines.delay(800)
+                delay(800)
             }
             focusRequester.requestFocus()
             keyboardController?.show()
@@ -98,7 +100,7 @@ fun KeyboardModeScreen(
     // Filter apps based on search query with debounce
     LaunchedEffect(searchQuery) {
         if (searchQuery.isNotEmpty()) {
-            kotlinx.coroutines.delay(200) // Debounce by 200ms for keyboard input
+            delay(200) // Debounce by 200ms for keyboard input
             launcherViewModel.filterAppsKeyboard(searchQuery)
         } else {
             launcherViewModel.resetFilterKeyboard()
@@ -119,7 +121,7 @@ fun KeyboardModeScreen(
     LaunchedEffect(searchQuery) {
         if (wasSearching && searchQuery.isEmpty()) {
             // Give time for the list to recompose with full app list before scrolling
-            kotlinx.coroutines.delay(50)
+            delay(50)
             gridState.scrollToItem(0)
         }
         wasSearching = searchQuery.isNotEmpty()
@@ -139,7 +141,7 @@ fun KeyboardModeScreen(
         val targets = launcherState.keyboardTargets
         // Only auto-open when the total (apps + shortcuts + targets) is exactly one result
         if (apps.size + shortcuts.size + targets.size != 1) return@LaunchedEffect
-        kotlinx.coroutines.delay(300) // Small delay to avoid accidental opens
+        delay(300) // Small delay to avoid accidental opens
         if (selectionActive) return@LaunchedEffect // selection started during the delay
         when {
             apps.size == 1 -> launcherViewModel.launchApp(apps[0].packageName, apps[0].activityName)
@@ -178,11 +180,11 @@ fun KeyboardModeScreen(
                     shape = MaterialTheme.shapes.extraLarge
                 )
                 .focusRequester(focusRequester),
-            placeholder = { Text(stringResource(com.joyal.swyplauncher.R.string.search_apps_hint)) },
+            placeholder = { Text(stringResource(R.string.search_apps_hint)) },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.Search,
-                    contentDescription = stringResource(com.joyal.swyplauncher.R.string.search)
+                    contentDescription = stringResource(R.string.search)
                 )
             },
             trailingIcon = {
@@ -190,7 +192,7 @@ fun KeyboardModeScreen(
                     IconButton(onClick = { keyboardViewModel.clearSearchQuery() }) {
                         Icon(
                             imageVector = Icons.Default.Clear,
-                            contentDescription = stringResource(com.joyal.swyplauncher.R.string.clear)
+                            contentDescription = stringResource(R.string.clear)
                         )
                     }
                 }

@@ -119,7 +119,7 @@ app/src/main/java/com/joyal/swyplauncher/
 
 ### Architecture Rules
 - **Presentation → Domain → Data** (strict layer separation)
-- ViewModels depend on use cases, NOT repositories
+- ViewModels depend on repositories, and on a use case where there is logic to share (none that only forward a call)
 - Domain layer has NO Android dependencies
 - Use Hilt for all dependency injection
 

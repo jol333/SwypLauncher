@@ -4,6 +4,8 @@ import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.domain.model.ShortcutSearchItem
 import com.joyal.swyplauncher.domain.model.TargetProblem
 import com.joyal.swyplauncher.ui.model.TriggerTarget
+import com.joyal.swyplauncher.util.TimeZoneUtil
+import com.joyal.swyplauncher.util.UnitData
 
 data class LauncherUiState(
     val apps: List<AppInfo> = emptyList(),
@@ -63,17 +65,17 @@ data class TargetIssue(val item: TriggerTarget, val problem: TargetProblem)
 // refs/instant needed to recompute after an edit, country switch or swap.
 data class TimeZoneResultState(
     val epochMillis: Long,
-    val primaryRef: com.joyal.swyplauncher.util.TimeZoneUtil.Ref,
-    val secondaryRef: com.joyal.swyplauncher.util.TimeZoneUtil.Ref,
-    val formatPref: com.joyal.swyplauncher.util.TimeZoneUtil.FormatPref,
-    val primaryRows: List<com.joyal.swyplauncher.util.TimeZoneUtil.Row>,
-    val secondaryRows: List<com.joyal.swyplauncher.util.TimeZoneUtil.Row>,
+    val primaryRef: TimeZoneUtil.Ref,
+    val secondaryRef: TimeZoneUtil.Ref,
+    val formatPref: TimeZoneUtil.FormatPref,
+    val primaryRows: List<TimeZoneUtil.Row>,
+    val secondaryRows: List<TimeZoneUtil.Row>,
     val error: String? = null
 )
 
 // Unit conversion display state
 data class UnitResultState(
-    val category: com.joyal.swyplauncher.util.UnitData.Category,
+    val category: UnitData.Category,
     val sourceAmount: Double,
     val targetAmount: Double? = null,
     val fromId: String,

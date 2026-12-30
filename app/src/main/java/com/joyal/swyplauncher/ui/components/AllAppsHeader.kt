@@ -46,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joyal.swyplauncher.R
-import com.joyal.swyplauncher.UsageAccessPermissionDialog
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.util.UsageStatsHelper
 
@@ -177,7 +176,7 @@ private fun SortAction(
     }
 
     if (showUsagePrompt) {
-        UsageAccessPermissionDialog(
+        UsageAccessDialog(
             onDismiss = { showUsagePrompt = false },
             onGrantPermission = {
                 // Not granted yet: this only remembers the choice, for the return from settings

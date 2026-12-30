@@ -28,10 +28,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.joyal.swyplauncher.data.source.SpeechRecognitionResult
+import com.joyal.swyplauncher.data.repository.AppUsageRepository
 import com.joyal.swyplauncher.domain.model.CustomGesture
 import com.joyal.swyplauncher.domain.model.InkStroke
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.MagicWord
+import com.joyal.swyplauncher.domain.repository.AppRepository
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.domain.repository.CurrencyRepository
 import com.joyal.swyplauncher.domain.repository.IconPackRepository
@@ -39,14 +41,8 @@ import com.joyal.swyplauncher.domain.repository.LaunchTargetRepository
 import com.joyal.swyplauncher.domain.repository.MLKitRepository
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.domain.repository.ShortcutSearchRepository
-import com.joyal.swyplauncher.domain.usecase.GetCachedInstalledAppsUseCase
-import com.joyal.swyplauncher.domain.usecase.GetInstalledAppsUseCase
 import com.joyal.swyplauncher.domain.usecase.GetSmartAppListUseCase
-import com.joyal.swyplauncher.domain.usecase.LaunchAppUseCase
-import com.joyal.swyplauncher.domain.usecase.ObserveAppChangesUseCase
 import com.joyal.swyplauncher.domain.usecase.RecognizeHandwritingUseCase
-import com.joyal.swyplauncher.domain.usecase.RecognizeSpeechUseCase
-import com.joyal.swyplauncher.domain.usecase.RecordAppUsageUseCase
 import com.joyal.swyplauncher.ui.AssistantScreen
 import com.joyal.swyplauncher.ui.components.AppSelectionState
 import com.joyal.swyplauncher.ui.components.ContextMenuStage
@@ -126,12 +122,9 @@ internal class StorySheetFactory @Inject constructor(
     private val iconPackRepository: IconPackRepository,
     private val shortcutSearchRepository: ShortcutSearchRepository,
     private val launchTargetRepository: LaunchTargetRepository,
-    private val getInstalledApps: GetInstalledAppsUseCase,
-    private val getCachedInstalledApps: GetCachedInstalledAppsUseCase,
-    private val launchApp: LaunchAppUseCase,
-    private val observeAppChanges: ObserveAppChangesUseCase,
-    private val getSmartAppList: GetSmartAppListUseCase,
-    private val recordAppUsage: RecordAppUsageUseCase
+    private val appRepository: AppRepository,
+    private val appUsageRepository: AppUsageRepository,
+    private val getSmartAppList: GetSmartAppListUseCase
 ) {
     /**
      * The sheet's ViewModels are created in [owner] ahead of the sheet, which finds them there by
@@ -147,12 +140,11 @@ internal class StorySheetFactory @Inject constructor(
             initializer { ModeViewModel(preferences) }
             initializer { KeyboardViewModel() }
             initializer { HandwritingViewModel(RecognizeHandwritingUseCase(recognizer), preferences, context) }
-            initializer { VoiceViewModel(RecognizeSpeechUseCase(recognizer), context) }
+            initializer { VoiceViewModel(recognizer, context) }
             initializer {
                 LauncherViewModel(
-                    getInstalledApps, getCachedInstalledApps, launchApp, observeAppChanges, getSmartAppList,
-                    recordAppUsage, preferences, currencyRepository, shortcutSearchRepository,
-                    launchTargetRepository, context
+                    appRepository, appUsageRepository, getSmartAppList, preferences, currencyRepository,
+                    shortcutSearchRepository, launchTargetRepository, context
                 )
             }
         })

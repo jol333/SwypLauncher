@@ -1,6 +1,6 @@
 package com.joyal.swyplauncher
 
-import android.app.role.RoleManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -25,9 +26,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,19 +47,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.updateAll
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.domain.model.IconPackInfo
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.LaunchTarget
 import com.joyal.swyplauncher.domain.repository.AppRepository
+import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.domain.repository.IconPackRepository
 import com.joyal.swyplauncher.domain.repository.LaunchTargetRepository
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
-import com.joyal.swyplauncher.domain.usecase.GetInstalledAppsUseCase
+import com.joyal.swyplauncher.ui.AssistActivity
+import com.joyal.swyplauncher.ui.components.UsageAccessDialog
 import com.joyal.swyplauncher.ui.settings.BentoSettingsScreen
 import com.joyal.swyplauncher.ui.theme.BentoColors
 import com.joyal.swyplauncher.ui.theme.SwypLauncherTheme
+import com.joyal.swyplauncher.util.AppShortcutManager
+import com.joyal.swyplauncher.util.UsageStatsHelper
+import com.joyal.swyplauncher.util.isAssistantRoleHeld
+import com.joyal.swyplauncher.widget.SwypLauncherWidget
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -72,9 +83,6 @@ class SettingsActivity : AppCompatActivity() {
 
     @Inject
     lateinit var preferencesRepository: PreferencesRepository
-
-    @Inject
-    lateinit var getInstalledAppsUseCase: GetInstalledAppsUseCase
 
     @Inject
     lateinit var appRepository: AppRepository
@@ -114,7 +122,7 @@ class SettingsActivity : AppCompatActivity() {
         // prefs, rasterizes icons and performs a ShortcutManager binder call).
         lifecycleScope.launch(Dispatchers.IO) {
             val enabledModes = preferencesRepository.getEnabledModes()
-            com.joyal.swyplauncher.util.AppShortcutManager.updateShortcuts(
+            AppShortcutManager.updateShortcuts(
                 this@SettingsActivity,
                 enabledModes
             )
@@ -132,7 +140,7 @@ class SettingsActivity : AppCompatActivity() {
                         startActivity(
                             Intent(
                                 this,
-                                com.joyal.swyplauncher.ui.AssistActivity::class.java
+                                AssistActivity::class.java
                             )
                         )
                     },
@@ -178,7 +186,7 @@ class SettingsActivity : AppCompatActivity() {
         // itself is cached) because apps can be hidden while this screen is in the background.
         val visibleApps = lifecycleScope.async(Dispatchers.IO) {
             val hidden = preferencesRepository.getHiddenApps()
-            getInstalledAppsUseCase().filter { it.getIdentifier() !in hidden }
+            appRepository.getInstalledApps().filter { it.getIdentifier() !in hidden }
         }
         lifecycleScope.launch { previewApps.value = visibleApps.await() }
         // Icon packs can be installed, removed or applied while this screen is in the background
@@ -203,9 +211,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun checkAssistantStatus() {
-        // RoleManager.ROLE_ASSISTANT requires API 29, minSdk is 34, so always available
-        val isAssistant =
-            getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
+        val isAssistant = isAssistantRoleHeld(this)
         // Shortcut search only works while holding the assistant role — turn it off
         // automatically when the role is revoked, and back on once a restored phone has it again
         if (!isAssistant && preferencesRepository.isShortcutSearchEnabled()) {
@@ -222,41 +228,15 @@ class SettingsActivity : AppCompatActivity() {
     }
 }
 
-@Composable
-fun UsageAccessPermissionDialog(
-    onDismiss: () -> Unit,
-    onGrantPermission: () -> Unit
-) {
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.usage_access_required)) },
-        text = {
-            Text(stringResource(R.string.usage_access_message))
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onGrantPermission) {
-                Text(stringResource(R.string.grant_permission))
-            }
-        },
-        dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    )
-}
-
-
-
 // Content composable for container transform (no Dialog wrapper)
 @Composable
 fun SortOrderDialogContent(
-    currentOrder: com.joyal.swyplauncher.domain.repository.AppSortOrder,
+    currentOrder: AppSortOrder,
     onDismiss: () -> Unit,
-    onSelect: (com.joyal.swyplauncher.domain.repository.AppSortOrder) -> Unit,
+    onSelect: (AppSortOrder) -> Unit,
     // Leaving to grant usage access, which "Usage" has to wait for
     onUsageAccessRequested: () -> Unit,
-    context: android.content.Context
+    context: Context
 ) {
     var showPermissionDialog by remember { mutableStateOf(false) }
 
@@ -264,11 +244,11 @@ fun SortOrderDialogContent(
         Text(stringResource(R.string.app_sort_order), style = MaterialTheme.typography.titleLarge, color = BentoColors.TextPrimary)
         Spacer(Modifier.height(16.dp))
 
-        com.joyal.swyplauncher.domain.repository.AppSortOrder.entries.forEach { order ->
+        AppSortOrder.entries.forEach { order ->
             Surface(
                 onClick = {
-                    if (order == com.joyal.swyplauncher.domain.repository.AppSortOrder.USAGE) {
-                        if (!com.joyal.swyplauncher.util.UsageStatsHelper.hasUsageStatsPermission(context)) {
+                    if (order == AppSortOrder.USAGE) {
+                        if (!UsageStatsHelper.hasUsageStatsPermission(context)) {
                             showPermissionDialog = true
                         } else {
                             onSelect(order)
@@ -289,7 +269,7 @@ fun SortOrderDialogContent(
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    androidx.compose.material3.RadioButton(
+                    RadioButton(
                         selected = order == currentOrder,
                         onClick = null
                     )
@@ -297,19 +277,19 @@ fun SortOrderDialogContent(
                     Column {
                         Text(
                             text = when (order) {
-                                com.joyal.swyplauncher.domain.repository.AppSortOrder.NAME -> stringResource(R.string.by_name_az)
-                                com.joyal.swyplauncher.domain.repository.AppSortOrder.USAGE -> stringResource(R.string.by_usage)
-                                com.joyal.swyplauncher.domain.repository.AppSortOrder.CATEGORY -> stringResource(R.string.by_category)
-                                com.joyal.swyplauncher.domain.repository.AppSortOrder.INSTALL_DATE -> stringResource(R.string.by_install_date)
+                                AppSortOrder.NAME -> stringResource(R.string.by_name_az)
+                                AppSortOrder.USAGE -> stringResource(R.string.by_usage)
+                                AppSortOrder.CATEGORY -> stringResource(R.string.by_category)
+                                AppSortOrder.INSTALL_DATE -> stringResource(R.string.by_install_date)
                             },
                             style = MaterialTheme.typography.bodyLarge
                         )
                         Text(
                             text = when (order) {
-                                com.joyal.swyplauncher.domain.repository.AppSortOrder.NAME -> stringResource(R.string.sort_name_desc)
-                                com.joyal.swyplauncher.domain.repository.AppSortOrder.USAGE -> stringResource(R.string.sort_usage_desc)
-                                com.joyal.swyplauncher.domain.repository.AppSortOrder.CATEGORY -> stringResource(R.string.grouped_by_app_category)
-                                com.joyal.swyplauncher.domain.repository.AppSortOrder.INSTALL_DATE -> stringResource(R.string.sort_install_date_desc)
+                                AppSortOrder.NAME -> stringResource(R.string.sort_name_desc)
+                                AppSortOrder.USAGE -> stringResource(R.string.sort_usage_desc)
+                                AppSortOrder.CATEGORY -> stringResource(R.string.grouped_by_app_category)
+                                AppSortOrder.INSTALL_DATE -> stringResource(R.string.sort_install_date_desc)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -325,18 +305,18 @@ fun SortOrderDialogContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
         ) {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.cancel))
             }
         }
     }
 
     if (showPermissionDialog) {
-        UsageAccessPermissionDialog(
+        UsageAccessDialog(
             onDismiss = { showPermissionDialog = false },
             onGrantPermission = {
                 onUsageAccessRequested()
-                com.joyal.swyplauncher.util.UsageStatsHelper.openUsageAccessSettings(context)
+                UsageStatsHelper.openUsageAccessSettings(context)
                 showPermissionDialog = false
                 onDismiss()
             }
@@ -354,7 +334,7 @@ fun ModeOrderDialogContent(
     var enabledModes by remember { mutableStateOf(preferencesRepository.getEnabledModes()) }
     val hapticFeedback = LocalHapticFeedback.current
     val allModes = LauncherMode.entries
-    val lazyListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val lazyListState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
         enabledModes = enabledModes.toMutableList().apply {
             add(to.index, removeAt(from.index))
@@ -397,7 +377,7 @@ fun ModeOrderDialogContent(
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            androidx.compose.material3.IconButton(
+                            IconButton(
                                 onClick = {},
                                 modifier = Modifier.longPressDraggableHandle(
                                     onDragStarted = {
@@ -487,11 +467,11 @@ fun ModeOrderDialogContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
         ) {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.cancel))
             }
             Spacer(Modifier.width(8.dp))
-            androidx.compose.material3.TextButton(
+            TextButton(
                 onClick = {
                     val modesToSave = enabledModes
                     preferencesRepository.setEnabledModes(modesToSave)
@@ -499,16 +479,16 @@ fun ModeOrderDialogContent(
                     // ShortcutManager binder call). Uses the Activity lifecycle scope so it
                     // survives the dialog dismissal below; if unavailable, shortcuts
                     // self-correct on the next launch via SettingsActivity.onCreate.
-                    (context as? androidx.lifecycle.LifecycleOwner)?.lifecycleScope?.launch(Dispatchers.IO) {
-                        com.joyal.swyplauncher.util.AppShortcutManager.updateShortcuts(
+                    (context as? LifecycleOwner)?.lifecycleScope?.launch(Dispatchers.IO) {
+                        AppShortcutManager.updateShortcuts(
                             context,
                             modesToSave
                         )
                     }
                     // The home-screen widget shows one button per enabled mode. No-op (and no
                     // WorkManager start) when no widget is placed.
-                    (context as? androidx.lifecycle.LifecycleOwner)?.lifecycleScope?.launch {
-                        com.joyal.swyplauncher.widget.SwypLauncherWidget().updateAll(context)
+                    (context as? LifecycleOwner)?.lifecycleScope?.launch {
+                        SwypLauncherWidget().updateAll(context)
                     }
                     onSave(enabledModes.size)
                     onDismiss()

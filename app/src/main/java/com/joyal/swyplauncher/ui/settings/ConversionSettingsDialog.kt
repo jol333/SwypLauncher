@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -184,11 +185,11 @@ fun ConversionCategoriesDialogContent(
                 .padding(start = 24.dp, end = 24.dp, bottom = 24.dp, top = 8.dp),
             horizontalArrangement = Arrangement.End
         ) {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.cancel))
             }
             Spacer(Modifier.width(8.dp))
-            androidx.compose.material3.TextButton(
+            TextButton(
                 onClick = { onSave(enabledCategories) }
             ) {
                 Text(stringResource(R.string.save))

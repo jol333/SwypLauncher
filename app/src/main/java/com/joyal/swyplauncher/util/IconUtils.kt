@@ -3,6 +3,7 @@ package com.joyal.swyplauncher.util
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.core.graphics.get
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -79,7 +80,7 @@ fun dominantColors(bitmap: Bitmap): List<Int> {
     val first = ranked.firstOrNull() ?: return emptyList()
     // A second color only counts if it is a clearly different hue and not just a few stray pixels
     val second = ranked.drop(1).firstOrNull { candidate ->
-        val distance = kotlin.math.abs(candidate - first).let { minOf(it, buckets - it) }
+        val distance = abs(candidate - first).let { minOf(it, buckets - it) }
         distance >= 2 && weight[candidate] >= weight[first] * 0.15f
     }
     return listOfNotNull(colorOf(first), second?.let(::colorOf))

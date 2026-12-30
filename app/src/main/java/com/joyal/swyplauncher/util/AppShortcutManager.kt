@@ -12,6 +12,7 @@ import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.LauncherMode
+import com.joyal.swyplauncher.ui.AssistActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -55,7 +56,7 @@ object AppShortcutManager {
             )
         }
         
-        val intent = Intent(context, com.joyal.swyplauncher.ui.AssistActivity::class.java).apply {
+        val intent = Intent(context, AssistActivity::class.java).apply {
             action = Intent.ACTION_VIEW
             putExtra("launcher_mode", mode.name)
         }
