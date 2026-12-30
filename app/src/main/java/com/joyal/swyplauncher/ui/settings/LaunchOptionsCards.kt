@@ -9,9 +9,6 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import android.provider.Settings
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,9 +37,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -61,71 +56,13 @@ import kotlinx.coroutines.withContext
 private const val PINNED_SHORTCUT_ID = "swyp_launcher_pinned"
 
 @Composable
-fun LaunchOptionsCard(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    offsetX: Float = 0f
-) {
-    Box(
-        modifier = modifier
-            .graphicsLayer {
-                translationX = offsetX
-                transformOrigin = TransformOrigin(1f, 0.5f)
-                cameraDistance = 12f * density
-            }
-            .height(192.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        BentoColors.CardBackground.copy(alpha = 0.6f),
-                        BentoColors.CardBackground
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                color = BentoColors.BorderLight,
-                shape = RoundedCornerShape(24.dp)
-            )
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(24.dp)
-    ) {
-        LaunchOptionsCardContent()
-    }
-}
-
-@Composable
 fun LaunchOptionsCardContent() {
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.RocketLaunch,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = BentoColors.AccentGreen
-            )
-            Text(
-                text = stringResource(R.string.launch_options_card),
-                color = BentoColors.TextLabel,
-                style = BentoTypography.labelLarge
-            )
-        }
-
-        Spacer(Modifier.weight(1f))
-
-        Text(
-            text = stringResource(R.string.access_assistant),
-            color = BentoColors.TextSecondary,
-            style = BentoTypography.bodyMedium
-        )
-    }
+    SettingsTileContent(
+        icon = Icons.Outlined.RocketLaunch,
+        title = stringResource(R.string.launch_options_card),
+        value = null,
+        description = stringResource(R.string.access_assistant)
+    )
 }
 
 /** Which of the ways to open Swyp are already set up. */

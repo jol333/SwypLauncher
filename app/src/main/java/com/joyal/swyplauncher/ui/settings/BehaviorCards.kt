@@ -13,7 +13,6 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -38,7 +37,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
@@ -62,16 +60,14 @@ private fun spatialWobbleSpring() = spring<Float>(
 fun AutoOpenCard(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    offsetX: Float = 0f
+    modifier: Modifier = Modifier
 ) {
     ToggleSettingCard(
         title = stringResource(R.string.auto_open_app),
         description = stringResource(R.string.auto_open_desc),
         checked = checked,
         onCheckedChange = onCheckedChange,
-        modifier = modifier,
-        offsetX = offsetX
+        modifier = modifier
     )
 }
 
@@ -90,41 +86,11 @@ fun SearchResultsCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        BentoColors.CardBackground.copy(alpha = 0.6f),
-                        BentoColors.CardBackground
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                color = BentoColors.BorderLight,
-                shape = RoundedCornerShape(24.dp)
-            )
-            .padding(24.dp)
+            .settingsCard()
+            .padding(SettingsCardPadding)
     ) {
         Column {
-            // Header
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = BentoColors.AccentGreen
-                )
-                Text(
-                    text = stringResource(R.string.search_results_label),
-                    color = BentoColors.TextLabel,
-                    style = BentoTypography.labelLarge
-                )
-            }
+            SettingsCardHeader(Icons.Outlined.Search, stringResource(R.string.search_results_label))
 
             Spacer(Modifier.height(16.dp))
 
@@ -157,8 +123,7 @@ fun ToggleSettingCard(
     description: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    offsetX: Float = 0f
+    modifier: Modifier = Modifier
 ) {
     val coroutineScope = rememberCoroutineScope()
     
@@ -308,7 +273,6 @@ fun ToggleSettingCard(
                 }
             }
             .graphicsLayer {
-                translationX = offsetX
                 // Apply position-aware 3D wobble transformation
                 this.rotationX = rotationX.value
                 this.rotationY = rotationY.value
@@ -406,41 +370,11 @@ fun WhenAssistantOpensCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        BentoColors.CardBackground.copy(alpha = 0.6f),
-                        BentoColors.CardBackground
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                color = BentoColors.BorderLight,
-                shape = RoundedCornerShape(24.dp)
-            )
-            .padding(24.dp)
+            .settingsCard()
+            .padding(SettingsCardPadding)
     ) {
         Column {
-            // Header
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Apps,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = BentoColors.AccentGreen
-                )
-                Text(
-                    text = stringResource(R.string.load_apps_on_open_label),
-                    color = BentoColors.TextLabel,
-                    style = BentoTypography.labelLarge
-                )
-            }
+            SettingsCardHeader(Icons.Outlined.Apps, stringResource(R.string.load_apps_on_open_label))
 
             Spacer(Modifier.height(16.dp))
 
@@ -516,91 +450,25 @@ internal fun SettingToggleRow(
 }
 
 @Composable
-fun SortAppsByCard(
-    sortOrder: AppSortOrder,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    offsetX: Float = 0f
-) {
-    Box(
-        modifier = modifier
-            .graphicsLayer {
-                translationX = offsetX
-                // Transform from left edge (toward the adjacent card) for connected feel
-                transformOrigin = TransformOrigin(0f, 0.5f)
-                // Add perspective for 3D depth
-                cameraDistance = 12f * density
-            }
-            .heightIn(min = 180.dp)
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        BentoColors.CardBackground.copy(alpha = 0.6f),
-                        BentoColors.CardBackground
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                color = BentoColors.BorderLight,
-                shape = RoundedCornerShape(24.dp)
-            )
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(24.dp)
-    ) {
-        SortAppsByCardContent(sortOrder = sortOrder)
-    }
-}
-
-@Composable
 fun SortAppsByCardContent(sortOrder: AppSortOrder) {
-    Column {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.SwapVert,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = BentoColors.AccentGreen
-            )
-            Text(
-                text = stringResource(R.string.sort_apps_by),
-                color = BentoColors.TextLabel,
-                style = BentoTypography.labelLarge
-            )
-        }
-        
-        Spacer(Modifier.weight(1f))
-        
-        // Large gradient text for sort type
-        Text(
-            text = when (sortOrder) {
-                AppSortOrder.NAME -> stringResource(R.string.sort_name)
-                AppSortOrder.USAGE -> stringResource(R.string.sort_usage)
-                AppSortOrder.CATEGORY -> stringResource(R.string.sort_category)
-                AppSortOrder.INSTALL_DATE -> stringResource(R.string.sort_install_date)
-            },
-            style = BentoTypography.displayLarge,
-            color = BentoColors.AccentGreen,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Visible
+    SettingsTileContent(
+        icon = Icons.Outlined.SwapVert,
+        title = stringResource(R.string.sort_apps_by),
+        value = stringResource(
+            when (sortOrder) {
+                AppSortOrder.NAME -> R.string.sort_name
+                AppSortOrder.USAGE -> R.string.sort_usage
+                AppSortOrder.CATEGORY -> R.string.sort_category
+                AppSortOrder.INSTALL_DATE -> R.string.sort_install_date
+            }
+        ),
+        description = stringResource(
+            when (sortOrder) {
+                AppSortOrder.NAME -> R.string.sort_name_desc
+                AppSortOrder.USAGE -> R.string.sort_usage_desc
+                AppSortOrder.CATEGORY -> R.string.sort_category_desc
+                AppSortOrder.INSTALL_DATE -> R.string.sort_install_date_desc
+            }
         )
-        
-        Text(
-            text = when (sortOrder) {
-                AppSortOrder.NAME -> stringResource(R.string.sort_name_desc)
-                AppSortOrder.USAGE -> stringResource(R.string.sort_usage_desc)
-                AppSortOrder.CATEGORY -> stringResource(R.string.sort_category_desc)
-                AppSortOrder.INSTALL_DATE -> stringResource(R.string.sort_install_date_desc)
-            },
-            color = BentoColors.TextSecondary,
-            style = BentoTypography.bodyMedium
-        )
-    }
+    )
 }

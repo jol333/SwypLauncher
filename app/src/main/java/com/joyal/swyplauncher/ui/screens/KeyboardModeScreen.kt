@@ -25,10 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.LauncherMode
-import com.joyal.swyplauncher.ui.components.LocalAppSelection
 import com.joyal.swyplauncher.ui.viewmodel.KeyboardViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
@@ -60,26 +56,12 @@ fun KeyboardModeScreen(
 ) {
     val launcherState by launcherViewModel.uiState.collectAsState()
     val keyboardState by keyboardViewModel.uiState.collectAsState()
-    val gridSize by launcherViewModel.gridSize.collectAsState()
-    val cornerRadius by launcherViewModel.cornerRadius.collectAsState()
-    val autoOpenSingleResult by launcherViewModel.autoOpenSingleResult.collectAsState()
     val loadAllAppsOnOpen by launcherViewModel.loadAllAppsOnOpen.collectAsState()
     val allAppsRevealed by launcherViewModel.allAppsRevealed.collectAsState()
-    val sortOrder by launcherViewModel.appSortOrder.collectAsState()
-    // While picking apps, a search that narrows to one app must not open it. Read through
-    // rememberUpdatedState, not as an effect key: leaving selection must not re-run the effect
-    // (that would open the app the moment the user presses Done)
-    val selectionActive by rememberUpdatedState(LocalAppSelection.current?.isActive == true)
     val searchQuery = keyboardState.searchQuery
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val gridState = rememberLazyGridState()
-    // Track if we were searching, to detect clear events and reset scroll
-    var wasSearching by remember { mutableStateOf(false) }
-
-    // Track menu state outside of LazyGrid items to prevent state loss
-    var selectedAppIndex by remember { mutableIntStateOf(-1) }
-
     val isDemo = LocalSheetDemo.current != null
 
     // Auto-focus and show keyboard when active
@@ -101,56 +83,16 @@ fun KeyboardModeScreen(
     LaunchedEffect(searchQuery) {
         if (searchQuery.isNotEmpty()) {
             delay(200) // Debounce by 200ms for keyboard input
-            launcherViewModel.filterAppsKeyboard(searchQuery)
+            launcherViewModel.filterApps(LauncherMode.KEYBOARD, searchQuery)
         } else {
-            launcherViewModel.resetFilterKeyboard()
+            launcherViewModel.resetFilter(LauncherMode.KEYBOARD)
         }
     }
 
-    // Re-apply filter when loading completes if there's an active search term
-    // This handles the case where user searches while apps are still loading
-    var wasLoading by remember { mutableStateOf(launcherState.isLoading) }
-    LaunchedEffect(launcherState.isLoading, searchQuery) {
-        if (wasLoading && !launcherState.isLoading && searchQuery.isNotEmpty()) {
-            launcherViewModel.filterAppsKeyboard(searchQuery)
-        }
-        wasLoading = launcherState.isLoading
-    }
-
-    // When query is cleared (transition from non-empty -> empty), reset scroll to top
-    LaunchedEffect(searchQuery) {
-        if (wasSearching && searchQuery.isEmpty()) {
-            // Give time for the list to recompose with full app list before scrolling
-            delay(50)
-            gridState.scrollToItem(0)
-        }
-        wasSearching = searchQuery.isNotEmpty()
-    }
-
-    // Auto-open if enabled and the search narrows to a single result — app or shortcut
-    LaunchedEffect(
-        launcherState.keyboardFilteredApps,
-        launcherState.keyboardShortcutResults,
-        launcherState.keyboardTargets,
-        autoOpenSingleResult,
-        searchQuery
-    ) {
-        if (!autoOpenSingleResult || searchQuery.isEmpty() || selectionActive) return@LaunchedEffect
-        val apps = launcherState.keyboardFilteredApps
-        val shortcuts = launcherState.keyboardShortcutResults
-        val targets = launcherState.keyboardTargets
-        // Only auto-open when the total (apps + shortcuts + targets) is exactly one result
-        if (apps.size + shortcuts.size + targets.size != 1) return@LaunchedEffect
-        delay(300) // Small delay to avoid accidental opens
-        if (selectionActive) return@LaunchedEffect // selection started during the delay
-        when {
-            apps.size == 1 -> launcherViewModel.launchApp(apps[0].packageName, apps[0].activityName)
-            shortcuts.size == 1 -> launcherViewModel.launchShortcut(shortcuts[0])
-            // The sheet stays to show why it couldn't be opened
-            !launcherViewModel.launchTarget(targets[0]) -> return@LaunchedEffect
-        }
-        onDismiss()
-    }
+    ScrollToTopWhenCleared(isSearching = searchQuery.isNotEmpty(), gridState = gridState)
+    AutoOpenSingleResult(
+        launcherState.keyboard, isSearching = searchQuery.isNotEmpty(), launcherViewModel, onDismiss, searchQuery
+    )
 
     // Dismiss keyboard when user starts scrolling
     LaunchedEffect(gridState.isScrollInProgress) {
@@ -232,35 +174,17 @@ fun KeyboardModeScreen(
                     CircularProgressIndicator()
                 }
             } else {
-                val appsToShow =
-                    if (searchQuery.isEmpty()) launcherState.apps else launcherState.keyboardFilteredApps
                 SearchModeResults(
+                    mode = LauncherMode.KEYBOARD,
                     query = searchQuery,
-                    calculatorResult = launcherState.keyboardCalculatorResult,
-                    currencyResult = launcherState.keyboardCurrencyResult,
-                    unitResult = launcherState.keyboardUnitResult,
-                    timeZoneResult = launcherState.keyboardTimeZoneResult,
-                    smartApps = launcherState.keyboardSmartApps,
-                    appsToShow = appsToShow,
-                    hiddenApps = launcherState.hiddenApps,
-                    searchableHiddenApps = launcherState.searchableHiddenApps,
-                    sortOrder = sortOrder,
-                    gridSize = gridSize,
-                    cornerRadius = cornerRadius,
+                    launcherState = launcherState,
                     gridState = gridState,
-                    newlyInstalledAppPackage = launcherState.newlyInstalledAppPackage,
-                    selectedAppIndex = selectedAppIndex,
-                    onSetSelectedIndex = { selectedAppIndex = it },
                     launcherViewModel = launcherViewModel,
-                    launcherMode = LauncherMode.KEYBOARD,
-                    currencyMode = LauncherViewModel.CurrencyMode.KEYBOARD,
                     onAddShortcut = onAddShortcut,
                     onDismiss = onDismiss,
-                    shortcutResults = launcherState.keyboardShortcutResults,
-                    targets = launcherState.keyboardTargets,
+                    appsToShow = if (searchQuery.isEmpty()) launcherState.apps else launcherState.keyboard.filteredApps,
                     loadAllAppsOnOpen = loadAllAppsOnOpen,
-                    allAppsRevealed = allAppsRevealed,
-                    onRevealAllApps = { launcherViewModel.revealAllApps() }
+                    allAppsRevealed = allAppsRevealed
                 )
             }
         }

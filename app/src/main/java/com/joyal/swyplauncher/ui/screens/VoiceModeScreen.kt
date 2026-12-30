@@ -40,7 +40,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,9 +82,7 @@ fun VoiceModeScreen(
 ) {
     val voiceState by voiceViewModel.uiState.collectAsState()
     val launcherState by launcherViewModel.uiState.collectAsState()
-    val gridSize by launcherViewModel.gridSize.collectAsState()
-    val cornerRadius by launcherViewModel.cornerRadius.collectAsState()
-    val sortOrder by launcherViewModel.appSortOrder.collectAsState()
+    val results = launcherState.voice
     val autoOpenSingleResult by launcherViewModel.autoOpenSingleResult.collectAsState()
     val loadAllAppsOnOpen by launcherViewModel.loadAllAppsOnOpen.collectAsState()
     val allAppsRevealed by launcherViewModel.allAppsRevealed.collectAsState()
@@ -95,9 +92,6 @@ fun VoiceModeScreen(
     val context = LocalContext.current
     val activity = context as? Activity
     val lifecycleOwner = LocalLifecycleOwner.current
-
-    // Track menu state outside of LazyGrid items to prevent state loss
-    var selectedAppIndex by remember { mutableIntStateOf(-1) }
 
     // Grid state for scrolling
     val voiceGridState = rememberLazyGridState()
@@ -203,9 +197,9 @@ fun VoiceModeScreen(
         if (voiceState.transcription.isNotEmpty()) {
             delay(300) // Debounce by 300ms
             val searchQuery = cleanupSpokenText(voiceState.transcription)
-            launcherViewModel.filterAppsVoice(searchQuery)
+            launcherViewModel.filterApps(LauncherMode.VOICE, searchQuery)
         } else {
-            launcherViewModel.resetFilterVoice()
+            launcherViewModel.resetFilter(LauncherMode.VOICE)
         }
     }
 
@@ -214,7 +208,7 @@ fun VoiceModeScreen(
         if (voiceState.recognitionResult is RecognitionResult.Success) {
             val text = (voiceState.recognitionResult as RecognitionResult.Success).text
             if (text.isNotEmpty()) {
-                launcherViewModel.filterAppsVoice(cleanupSpokenText(text))
+                launcherViewModel.filterApps(LauncherMode.VOICE, cleanupSpokenText(text))
             }
         }
     }
@@ -227,9 +221,9 @@ fun VoiceModeScreen(
     // speech can supersede it — any transcription update restarts this effect).
     // Triggers on filtered list changes, transcription updates, or final recognition result
     LaunchedEffect(
-        launcherState.voiceFilteredApps,
-        launcherState.voiceShortcutResults,
-        launcherState.voiceTargets,
+        results.filteredApps,
+        results.shortcuts,
+        results.targets,
         voiceState.transcription,
         voiceState.recognitionResult,
         autoOpenSingleResult
@@ -245,10 +239,10 @@ fun VoiceModeScreen(
             .takeIf { it.isNotBlank() }
 
         val searchTerm = termFromResult ?: termFromTranscription ?: return@LaunchedEffect
-        val filtered = launcherState.voiceFilteredApps
-        val shortcuts = launcherState.voiceShortcutResults
+        val filtered = results.filteredApps
+        val shortcuts = results.shortcuts
 
-        val targets = launcherState.voiceTargets
+        val targets = results.targets
 
         // Only auto-launch when the total (apps + shortcuts + targets) is exactly one result
         if (filtered.size + shortcuts.size + targets.size != 1) return@LaunchedEffect
@@ -415,7 +409,7 @@ fun VoiceModeScreen(
                     TextButton(
                         onClick = {
                             voiceViewModel.clearTranscription()
-                            launcherViewModel.resetFilterVoice()
+                            launcherViewModel.resetFilter(LauncherMode.VOICE)
                             if (!voiceState.isListening) {
                                 voiceViewModel.startListening()
                             }
@@ -432,7 +426,7 @@ fun VoiceModeScreen(
 
             // Speech is filtered after a short debounce. Until then the "results" are still every app,
             // which must not flash up when the list is deferred.
-            if (listDeferred && launcherState.voiceFilteredApps === launcherState.apps) return@Column
+            if (listDeferred && results.filteredApps === launcherState.apps) return@Column
 
             // Apps grid
             Crossfade(
@@ -454,32 +448,15 @@ fun VoiceModeScreen(
                         CircularProgressIndicator()
                     }
                 } else {
-                    val appsToShow =
-                        if (voiceState.transcription.isEmpty()) launcherState.apps else launcherState.voiceFilteredApps
                     SearchModeResults(
+                        mode = LauncherMode.VOICE,
                         query = voiceState.transcription,
-                        calculatorResult = launcherState.voiceCalculatorResult,
-                        currencyResult = launcherState.voiceCurrencyResult,
-                        unitResult = launcherState.voiceUnitResult,
-                        timeZoneResult = launcherState.voiceTimeZoneResult,
-                        smartApps = launcherState.voiceSmartApps,
-                        appsToShow = appsToShow,
-                        hiddenApps = launcherState.hiddenApps,
-                        searchableHiddenApps = launcherState.searchableHiddenApps,
-                        sortOrder = sortOrder,
-                        gridSize = gridSize,
-                        cornerRadius = cornerRadius,
+                        launcherState = launcherState,
                         gridState = voiceGridState,
-                        newlyInstalledAppPackage = launcherState.newlyInstalledAppPackage,
-                        selectedAppIndex = selectedAppIndex,
-                        onSetSelectedIndex = { selectedAppIndex = it },
                         launcherViewModel = launcherViewModel,
-                        launcherMode = LauncherMode.VOICE,
-                        currencyMode = LauncherViewModel.CurrencyMode.VOICE,
                         onAddShortcut = onAddShortcut,
                         onDismiss = onDismiss,
-                        shortcutResults = launcherState.voiceShortcutResults,
-                        targets = launcherState.voiceTargets
+                        appsToShow = if (voiceState.transcription.isEmpty()) launcherState.apps else results.filteredApps
                     )
                 }
             }

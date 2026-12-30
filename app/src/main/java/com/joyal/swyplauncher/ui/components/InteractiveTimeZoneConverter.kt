@@ -2,9 +2,9 @@ package com.joyal.swyplauncher.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,11 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -33,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
@@ -48,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.ui.state.TimeZoneResultState
-import com.joyal.swyplauncher.ui.welcome.sheetDemoConverter
 import com.joyal.swyplauncher.util.TimeZoneData
 import com.joyal.swyplauncher.util.TimeZoneUtil
 
@@ -66,75 +62,53 @@ fun InteractiveTimeZoneConverter(
     onSwap: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .sheetDemoConverter()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+    ConverterCard(error = state.error, modifier = modifier) {
+        ZoneSection(
+            title = sectionTitle(state.primaryRef),
+            selectedIso = refIso(state.primaryRef),
+            rows = state.primaryRows,
+            onEditTime = onEditTime,
+            onChangeCountry = { iso -> onChangeCountry(true, iso) }
+        )
+
+        // Swap divider
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            ZoneSection(
-                title = sectionTitle(state.primaryRef),
-                selectedIso = refIso(state.primaryRef),
-                rows = state.primaryRows,
-                onEditTime = onEditTime,
-                onChangeCountry = { iso -> onChangeCountry(true, iso) }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
             )
-
-            // Swap divider
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.padding(horizontal = 8.dp).clickable { onSwap() }
             ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(1.dp)
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(horizontal = 8.dp).clickable { onSwap() }
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.SwapVert,
-                        contentDescription = stringResource(R.string.timezone_swap),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(6.dp).size(20.dp)
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(1.dp)
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
+                Icon(
+                    imageVector = Icons.Default.SwapVert,
+                    contentDescription = stringResource(R.string.timezone_swap),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(6.dp).size(20.dp)
                 )
             }
-
-            ZoneSection(
-                title = sectionTitle(state.secondaryRef),
-                selectedIso = refIso(state.secondaryRef),
-                rows = state.secondaryRows,
-                onEditTime = onEditTime,
-                onChangeCountry = { iso -> onChangeCountry(false, iso) }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
             )
-
-            if (state.error != null) {
-                Text(
-                    text = state.error,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
         }
+
+        ZoneSection(
+            title = sectionTitle(state.secondaryRef),
+            selectedIso = refIso(state.secondaryRef),
+            rows = state.secondaryRows,
+            onEditTime = onEditTime,
+            onChangeCountry = { iso -> onChangeCountry(false, iso) }
+        )
     }
 }
 
@@ -163,28 +137,13 @@ private fun CountryHeader(title: String, selectedIso: String?, onChangeCountry: 
         selectedIndex = selectedIndex,
         menuModifier = Modifier.heightIn(max = 320.dp),
         trigger = { onClick ->
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.clickable(onClick = onClick)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 12.dp, top = 6.dp, end = 6.dp, bottom = 6.dp)
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Icon(
-                        imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = stringResource(R.string.timezone_select_country),
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
+            ConverterPickerButton(
+                text = title,
+                contentDescription = stringResource(R.string.timezone_select_country),
+                onClick = onClick,
+                textStyle = MaterialTheme.typography.titleSmall,
+                contentPadding = PaddingValues(start = 12.dp, top = 6.dp, end = 6.dp, bottom = 6.dp)
+            )
         }
     ) { dismiss ->
         countries.forEach { c ->

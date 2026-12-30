@@ -377,7 +377,7 @@ internal class WelcomeStory(
     private fun clearInk() {
         hasInk = false
         sheet.handwriting.clearStrokes()
-        sheet.launcher.resetFilterHandwriting()
+        sheet.launcher.resetFilter(LauncherMode.HANDWRITING)
     }
 
     private fun write() {

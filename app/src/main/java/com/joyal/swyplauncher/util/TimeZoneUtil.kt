@@ -1,8 +1,6 @@
 package com.joyal.swyplauncher.util
 
 import android.content.Context
-import android.content.res.Resources
-import android.telephony.TelephonyManager
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -71,20 +69,7 @@ object TimeZoneUtil {
     }
 
     private fun systemCountry(context: Context): String? {
-        val candidates = buildList {
-            runCatching {
-                val tm = context.getSystemService(Context.TELEPHONY_SERVICE)
-                    as? TelephonyManager
-                tm?.simCountryIso?.takeIf { it.isNotBlank() }?.let { add(it.uppercase()) }
-                tm?.networkCountryIso?.takeIf { it.isNotBlank() }?.let { add(it.uppercase()) }
-            }
-            runCatching {
-                val sys = Resources.getSystem().configuration.locales
-                for (i in 0 until sys.size()) sys.get(i)?.country?.takeIf { it.isNotBlank() }
-                    ?.let { add(it.uppercase()) }
-            }
-            Locale.getDefault().country.takeIf { it.isNotBlank() }?.let { add(it.uppercase()) }
-        }
+        val candidates = likelyCountries(context)
         return candidates.firstOrNull { TimeZoneData.country(it) != null } ?: candidates.firstOrNull()
     }
 

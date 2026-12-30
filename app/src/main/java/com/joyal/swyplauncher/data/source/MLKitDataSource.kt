@@ -7,6 +7,9 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.annotation.StringRes
+import com.google.android.gms.tasks.Task
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognition
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModel
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModelIdentifier
@@ -19,6 +22,7 @@ import com.joyal.swyplauncher.domain.repository.MLKitRepository
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.util.MlKitInitializer
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +34,7 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 @Singleton
 class MLKitDataSource @Inject constructor(
@@ -47,106 +52,69 @@ class MLKitDataSource @Inject constructor(
     // is called while the assistant's first frame is being composed. Keep it off the main thread.
     override suspend fun initializeDigitalInkRecognizer(): Result<Unit> = initMutex.withLock {
         withContext(Dispatchers.Default) {
-            initializeDigitalInkRecognizerInternal()
+            try {
+                if (digitalInkRecognizer == null) {
+                    MlKitInitializer.ensureInitialized(context)
+                    val model = handwritingModel()
+                        ?: return@withContext Result.failure(Exception("Failed to create model identifier"))
+                    if (!preferencesRepository.hasDownloadedHandwritingModel()) {
+                        findOrDownload(model).onFailure { return@withContext Result.failure(it) }
+                    }
+                    digitalInkRecognizer =
+                        DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(model).build())
+                }
+                Result.success(Unit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(Exception(context.getString(R.string.handwriting_model_error_init)))
+            }
         }
     }
 
-    private suspend fun initializeDigitalInkRecognizerInternal(): Result<Unit> =
-        suspendCancellableCoroutine { continuation ->
-            try {
-                // If already initialized, return success immediately
-                if (digitalInkRecognizer != null) {
-                    if (continuation.isActive) {
-                        continuation.resume(Result.success(Unit))
-                    }
-                    return@suspendCancellableCoroutine
-                }
+    private fun handwritingModel(): DigitalInkRecognitionModel? =
+        DigitalInkRecognitionModelIdentifier.fromLanguageTag("en-US")
+            ?.let { DigitalInkRecognitionModel.builder(it).build() }
 
-                MlKitInitializer.ensureInitialized(context)
-
-                val modelIdentifier = DigitalInkRecognitionModelIdentifier.fromLanguageTag("en-US")
-                if (modelIdentifier == null) {
-                    if (continuation.isActive) {
-                        continuation.resume(Result.failure(Exception("Failed to create model identifier")))
-                    }
-                    return@suspendCancellableCoroutine
-                }
-
-                val model = DigitalInkRecognitionModel.builder(modelIdentifier).build()
-
-                // Check if model was previously downloaded using SharedPreferences
-                if (preferencesRepository.hasDownloadedHandwritingModel()) {
-                    // Model was downloaded before, directly initialize the recognizer
-                    val options = DigitalInkRecognizerOptions.builder(model).build()
-                    digitalInkRecognizer = DigitalInkRecognition.getClient(options)
-                    if (continuation.isActive) {
-                        continuation.resume(Result.success(Unit))
-                    }
-                    return@suspendCancellableCoroutine
-                }
-
-                // First time initialization - check and download if needed
-                val modelManager = com.google.mlkit.common.model.RemoteModelManager.getInstance()
-
-                // Check if model is already downloaded
-                modelManager.isModelDownloaded(model)
-                    .addOnSuccessListener { isDownloaded ->
-                        if (isDownloaded) {
-                            // Model already downloaded, just initialize the recognizer
-                            val options = DigitalInkRecognizerOptions.builder(model).build()
-                            digitalInkRecognizer = DigitalInkRecognition.getClient(options)
-                            preferencesRepository.setHandwritingModelDownloaded()
-                            if (continuation.isActive) {
-                                continuation.resume(Result.success(Unit))
-                            }
-                        } else {
-                            // Download model if needed
-                            modelManager.download(
-                                model,
-                                com.google.mlkit.common.model.DownloadConditions.Builder().build()
-                            )
-                                .addOnSuccessListener {
-                                    val options = DigitalInkRecognizerOptions.builder(model).build()
-                                    digitalInkRecognizer = DigitalInkRecognition.getClient(options)
-                                    preferencesRepository.setHandwritingModelDownloaded()
-                                    if (continuation.isActive) {
-                                        continuation.resume(Result.success(Unit))
-                                    }
-                                }
-                                .addOnFailureListener { e ->
-                                    val errorMessage = when {
-                                        e.message?.contains("network", ignoreCase = true) == true ||
-                                                e.message?.contains(
-                                                    "internet",
-                                                    ignoreCase = true
-                                                ) == true ->
-                                            context.getString(R.string.handwriting_model_error_no_internet)
-
-                                        e.message?.contains(
-                                            "download",
-                                            ignoreCase = true
-                                        ) == true ->
-                                            context.getString(R.string.handwriting_model_error_download_failed)
-
-                                        else -> context.getString(R.string.handwriting_model_error_download_generic)
-                                    }
-                                    if (continuation.isActive) {
-                                        continuation.resume(Result.failure(Exception(errorMessage)))
-                                    }
-                                }
-                        }
-                    }
-                    .addOnFailureListener { e ->
-                        if (continuation.isActive) {
-                            continuation.resume(Result.failure(Exception(context.getString(R.string.handwriting_model_error_check_status))))
-                        }
-                    }
-            } catch (e: Exception) {
-                if (continuation.isActive) {
-                    continuation.resume(Result.failure(Exception(context.getString(R.string.handwriting_model_error_init))))
-                }
-            }
+    /** Makes sure [model] is on the phone, and remembers that it is. Failures carry a message to show. */
+    private suspend fun findOrDownload(model: DigitalInkRecognitionModel): Result<Unit> {
+        val models = RemoteModelManager.getInstance()
+        val isDownloaded = try {
+            models.isModelDownloaded(model).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return Result.failure(Exception(context.getString(R.string.handwriting_model_error_check_status)))
         }
+        if (isDownloaded) {
+            preferencesRepository.setHandwritingModelDownloaded()
+            return Result.success(Unit)
+        }
+        return try {
+            models.download(model, DownloadConditions.Builder().build())
+                // Not after await(): the download also finishes once nobody waits for it any more
+                .addOnSuccessListener { preferencesRepository.setHandwritingModelDownloaded() }
+                .await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val reason = e.message.orEmpty()
+            val message = when {
+                reason.contains("network", ignoreCase = true) || reason.contains("internet", ignoreCase = true) ->
+                    R.string.handwriting_model_error_no_internet
+                reason.contains("download", ignoreCase = true) -> R.string.handwriting_model_error_download_failed
+                else -> R.string.handwriting_model_error_download_generic
+            }
+            Result.failure(Exception(context.getString(message)))
+        }
+    }
+
+    private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { continuation ->
+        addOnSuccessListener { continuation.resume(it) }
+        addOnFailureListener { continuation.resumeWithException(it) }
+        addOnCanceledListener { continuation.cancel() }
+    }
 
     // Runs on Default so building the Ink object (one point at a time) doesn't
     // block the main thread while the user may be drawing the next stroke
@@ -172,64 +140,35 @@ class MLKitDataSource @Inject constructor(
     /** True only when the handwriting model is certainly not on this phone although it is marked as downloaded. */
     private suspend fun isMarkedModelMissing(): Boolean {
         if (!preferencesRepository.hasDownloadedHandwritingModel()) return false
-        return suspendCancellableCoroutine { continuation ->
-            try {
-                MlKitInitializer.ensureInitialized(context)
-                val model = DigitalInkRecognitionModelIdentifier.fromLanguageTag("en-US")
-                    ?.let { DigitalInkRecognitionModel.builder(it).build() }
-                if (model == null) {
-                    continuation.resume(false)
-                    return@suspendCancellableCoroutine
-                }
-                com.google.mlkit.common.model.RemoteModelManager.getInstance().isModelDownloaded(model)
-                    .addOnSuccessListener { continuation.resume(!it) }
-                    .addOnFailureListener { continuation.resume(false) }
-            } catch (e: Exception) {
-                if (continuation.isActive) continuation.resume(false)
-            }
+        return try {
+            MlKitInitializer.ensureInitialized(context)
+            val model = handwritingModel()
+            model != null && !RemoteModelManager.getInstance().isModelDownloaded(model).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
         }
     }
 
-    private suspend fun recognizeHandwritingInternal(strokes: List<InkStroke>): Result<String> =
-        suspendCancellableCoroutine { continuation ->
-            val recognizer = digitalInkRecognizer
-            if (recognizer == null) {
-                continuation.resume(Result.failure(Exception(context.getString(R.string.handwriting_recognizer_not_ready))))
-                return@suspendCancellableCoroutine
+    private suspend fun recognizeHandwritingInternal(strokes: List<InkStroke>): Result<String> {
+        val recognizer = digitalInkRecognizer
+            ?: return Result.failure(Exception(context.getString(R.string.handwriting_recognizer_not_ready)))
+        if (strokes.isEmpty()) return Result.success("")
+        return try {
+            val ink = Ink.builder()
+            strokes.forEach { stroke ->
+                val line = Ink.Stroke.builder()
+                stroke.points.forEach { line.addPoint(Ink.Point.create(it.x, it.y, it.timestamp)) }
+                ink.addStroke(line.build())
             }
-
-            if (strokes.isEmpty()) {
-                continuation.resume(Result.success(""))
-                return@suspendCancellableCoroutine
-            }
-
-            try {
-                val inkBuilder = Ink.builder()
-
-                strokes.forEach { stroke ->
-                    val strokeBuilder = Ink.Stroke.builder()
-                    stroke.points.forEach { point ->
-                        strokeBuilder.addPoint(
-                            Ink.Point.create(point.x, point.y, point.timestamp)
-                        )
-                    }
-                    inkBuilder.addStroke(strokeBuilder.build())
-                }
-
-                val ink = inkBuilder.build()
-
-                recognizer.recognize(ink)
-                    .addOnSuccessListener { result ->
-                        val recognizedText = result.candidates.firstOrNull()?.text ?: ""
-                        continuation.resume(Result.success(recognizedText))
-                    }
-                    .addOnFailureListener { e ->
-                        continuation.resume(Result.failure(e))
-                    }
-            } catch (e: Exception) {
-                continuation.resume(Result.failure(e))
-            }
+            Result.success(recognizer.recognize(ink.build()).await().candidates.firstOrNull()?.text ?: "")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
+    }
 
     /** One session of listening: ends by itself after its result or an error. */
     override fun startSpeechRecognition(): Flow<SpeechRecognitionResult> = callbackFlow {

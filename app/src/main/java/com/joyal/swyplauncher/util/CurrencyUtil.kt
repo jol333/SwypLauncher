@@ -1,8 +1,6 @@
 package com.joyal.swyplauncher.util
 
 import android.content.Context
-import android.content.res.Resources
-import android.telephony.TelephonyManager
 import java.util.Currency
 import java.util.Locale
 
@@ -10,8 +8,6 @@ object CurrencyUtil {
 
     data class Parsed(val amount: Double, val from: String, val to: String)
 
-    private val amountRegex = Regex("[+-]?(\\d{1,3}(?:[,\\s]\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)")
-    private val splitRegex = Regex("\\b(into|to|in)\\b", RegexOption.IGNORE_CASE)
     private val supportedCodes = CurrencyData.all.map { it.code }.toSet()
 
     // All (token, code) pairs sorted by length descending so longest match wins.
@@ -31,22 +27,14 @@ object CurrencyUtil {
     // Must source country from system (not app-overridden) — AppCompatDelegate per-app language
     // can strip country (e.g. "en-IN" → "en"), which then makes Currency.getInstance() fail.
     fun detectNativeCurrency(context: Context): String {
+        val contextLocales = context.resources.configuration.locales
         val candidates = buildList {
             // SIM/network country first — language locale country (e.g. en_US) reflects
-            runCatching {
-                val tm = context.getSystemService(Context.TELEPHONY_SERVICE)
-                    as? TelephonyManager
-                tm?.simCountryIso?.takeIf { it.isNotBlank() }
-                    ?.let { add(Locale.Builder().setRegion(it.uppercase()).build()) }
-                tm?.networkCountryIso?.takeIf { it.isNotBlank() }
-                    ?.let { add(Locale.Builder().setRegion(it.uppercase()).build()) }
+            phoneCountries(context).forEach { country ->
+                runCatching { Locale.Builder().setRegion(country).build() }.onSuccess { add(it) }
             }
-            runCatching {
-                val sys = Resources.getSystem().configuration.locales
-                for (i in 0 until sys.size()) sys.get(i)?.let { add(it) }
-            }
-            val ctxLocales = context.resources.configuration.locales
-            for (i in 0 until ctxLocales.size()) ctxLocales.get(i)?.let { add(it) }
+            addAll(systemLocales())
+            for (i in 0 until contextLocales.size()) add(contextLocales.get(i))
             add(Locale.getDefault())
         }
         for (locale in candidates) {
@@ -59,16 +47,7 @@ object CurrencyUtil {
 
     // Attempts to parse input as a currency conversion expression
     fun tryParse(input: String, nativeCode: String): Parsed? {
-        val raw = input.trim()
-        if (raw.isBlank()) return null
-        // Remove leading "convert"
-        val cleaned = raw.replace(Regex("(?i)^\\s*convert\\s+"), "").trim()
-        if (cleaned.isBlank()) return null
-
-        // Try splitting around to/in/into
-        val split = splitFromTo(cleaned)
-        val fromPart = split.first
-        val toPart = split.second
+        val (fromPart, toPart) = splitFromTo(cleanConversionQuery(input) ?: return null)
 
         val fromCurrency = findCurrency(fromPart, nativeCode) ?: return null
         val amount = findAmount(fromPart) ?: return null
@@ -89,14 +68,6 @@ object CurrencyUtil {
         } else native
     }
 
-    private fun splitFromTo(text: String): Pair<String, String?> {
-        val match = splitRegex.find(text) ?: return text to null
-        val before = text.substring(0, match.range.first).trim()
-        val after = text.substring(match.range.last + 1).trim()
-        if (before.isBlank() || after.isBlank()) return text to null
-        return before to after
-    }
-
     private fun findCurrency(part: String, nativeCode: String): String? {
         val lower = part.lowercase()
         for ((token, code) in tokenIndex) {
@@ -109,23 +80,6 @@ object CurrencyUtil {
             }
         }
         return null
-    }
-
-    private fun findAmount(part: String): Double? {
-        val match = amountRegex.find(part) ?: return null
-        val numStr = match.value.replace(",", "").replace(" ", "")
-        return numStr.toDoubleOrNull()?.takeIf { it.isFinite() }
-    }
-
-    // contains() with word-boundary semantics for letter-only tokens
-    private fun String.containsToken(token: String): Boolean {
-        if (token.isEmpty()) return false
-        // Letter-only tokens: require word boundaries
-        if (token.all { it.isLetter() || it.isWhitespace() }) {
-            return Regex("(?<![\\p{L}])${Regex.escape(token)}(?![\\p{L}])").containsMatchIn(this)
-        }
-        // Symbols / mixed: direct substring
-        return this.contains(token)
     }
 
     // Convert amount from->to using a base->rate map (base currency typically USD or EUR)

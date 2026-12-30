@@ -1,6 +1,7 @@
 package com.joyal.swyplauncher.ui.state
 
 import com.joyal.swyplauncher.domain.model.AppInfo
+import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.ShortcutSearchItem
 import com.joyal.swyplauncher.domain.model.TargetProblem
 import com.joyal.swyplauncher.ui.model.TriggerTarget
@@ -10,15 +11,11 @@ import com.joyal.swyplauncher.util.UnitData
 data class LauncherUiState(
     val apps: List<AppInfo> = emptyList(),
     val availableLetters: List<Char> = emptyList(), // Pre-computed for Index mode performance
-    // Separate filtered results for each mode
-    val handwritingFilteredApps: List<AppInfo> = emptyList(),
-    val handwritingSmartApps: List<AppInfo> = emptyList(),
-    val indexFilteredApps: List<AppInfo> = emptyList(),
-    val indexSmartApps: List<AppInfo> = emptyList(),
-    val keyboardFilteredApps: List<AppInfo> = emptyList(),
-    val keyboardSmartApps: List<AppInfo> = emptyList(),
-    val voiceFilteredApps: List<AppInfo> = emptyList(),
-    val voiceSmartApps: List<AppInfo> = emptyList(),
+    // What each mode shows
+    val handwriting: ModeResults = ModeResults(),
+    val index: ModeResults = ModeResults(),
+    val keyboard: ModeResults = ModeResults(),
+    val voice: ModeResults = ModeResults(),
     val hiddenApps: List<AppInfo> = emptyList(),
     // Hidden apps that text searches also match ("show hidden apps in search" on; else empty)
     val searchableHiddenApps: List<AppInfo> = emptyList(),
@@ -26,37 +23,43 @@ data class LauncherUiState(
     val newlyInstalledAppPackage: String? = null, // Package name of app that should show badge
     val isLoading: Boolean = false,
     val error: String? = null,
-    // Calculator results for each mode
-    val handwritingCalculatorResult: String? = null,
-    val keyboardCalculatorResult: String? = null,
-    val voiceCalculatorResult: String? = null,
-    // Currency conversion results for each mode
-    val handwritingCurrencyResult: CurrencyResultState? = null,
-    val keyboardCurrencyResult: CurrencyResultState? = null,
-    val voiceCurrencyResult: CurrencyResultState? = null,
-    // Unit conversion results for each mode
-    val handwritingUnitResult: UnitResultState? = null,
-    val keyboardUnitResult: UnitResultState? = null,
-    val voiceUnitResult: UnitResultState? = null,
-    // Time-zone conversion results for each mode
-    val handwritingTimeZoneResult: TimeZoneResultState? = null,
-    val keyboardTimeZoneResult: TimeZoneResultState? = null,
-    val voiceTimeZoneResult: TimeZoneResultState? = null,
-    // App shortcut search results for each search-driven mode (only populated while searching)
-    val handwritingShortcutResults: List<ShortcutSearchItem> = emptyList(),
-    val keyboardShortcutResults: List<ShortcutSearchItem> = emptyList(),
-    val voiceShortcutResults: List<ShortcutSearchItem> = emptyList(),
-    // Links, settings screens, contacts and files of the magic word typed or the gesture drawn
-    val handwritingTargets: List<TriggerTarget> = emptyList(),
-    val keyboardTargets: List<TriggerTarget> = emptyList(),
-    val voiceTargets: List<TriggerTarget> = emptyList(),
-    // Set when one of them couldn't be opened, until the user has dealt with it
+    // Set when what a magic word or gesture shows couldn't be opened, until the user has dealt with it
     val targetIssue: TargetIssue? = null,
-    // True while handwriting shows a custom gesture's results. A matched gesture with nothing
-    // to show (its apps hidden or uninstalled) falls back to a text search and leaves this false.
-    val handwritingGestureMatched: Boolean = false,
     // Tooltip visibility
     val showHideAppTooltip: Boolean = false
+) {
+    fun results(mode: LauncherMode): ModeResults = when (mode) {
+        LauncherMode.HANDWRITING -> handwriting
+        LauncherMode.INDEX -> index
+        LauncherMode.KEYBOARD -> keyboard
+        LauncherMode.VOICE -> voice
+    }
+
+    inline fun withResults(mode: LauncherMode, change: (ModeResults) -> ModeResults): LauncherUiState =
+        when (mode) {
+            LauncherMode.HANDWRITING -> copy(handwriting = change(handwriting))
+            LauncherMode.INDEX -> copy(index = change(index))
+            LauncherMode.KEYBOARD -> copy(keyboard = change(keyboard))
+            LauncherMode.VOICE -> copy(voice = change(voice))
+        }
+}
+
+/** What one mode shows for its current search: every app while there is none. Index only has apps. */
+data class ModeResults(
+    val filteredApps: List<AppInfo> = emptyList(),
+    val smartApps: List<AppInfo> = emptyList(),
+    // App shortcuts, only while searching
+    val shortcuts: List<ShortcutSearchItem> = emptyList(),
+    // Links, settings screens, contacts and files of the magic word typed or the gesture drawn
+    val targets: List<TriggerTarget> = emptyList(),
+    // True while handwriting shows a custom gesture's results. A matched gesture with nothing
+    // to show (its apps hidden or uninstalled) falls back to a text search and leaves this false.
+    val gestureMatched: Boolean = false,
+    // At most one of these is set, and then takes the place of the results
+    val calculator: String? = null,
+    val currency: CurrencyResultState? = null,
+    val unit: UnitResultState? = null,
+    val timeZone: TimeZoneResultState? = null
 )
 
 data class TargetIssue(val item: TriggerTarget, val problem: TargetProblem)

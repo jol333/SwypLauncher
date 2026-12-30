@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joyal.swyplauncher.domain.model.AppInfo
+import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.ui.model.AppListItem
 import com.joyal.swyplauncher.ui.util.combineAppListsWithHeaders
@@ -118,7 +119,7 @@ fun IndexModeScreen(
     // Back handler: first back collapses, second dismisses
     BackHandler(enabled = isExpanded) {
         indexViewModel.reset()
-        launcherViewModel.resetFilterIndex()
+        launcherViewModel.resetFilter(LauncherMode.INDEX)
     }
 
     // Scroll to top when collapsing from expanded state
@@ -141,7 +142,7 @@ fun IndexModeScreen(
             selectedLetter !in availableLetters
         ) {
             indexViewModel.reset()
-            launcherViewModel.resetFilterIndex()
+            launcherViewModel.resetFilter(LauncherMode.INDEX)
         }
     }
 
@@ -209,7 +210,7 @@ fun IndexModeScreen(
                         onHideApp = { app -> launcherViewModel.hideApp(app.getIdentifier()) },
                         onCollapse = {
                             indexViewModel.reset()
-                            launcherViewModel.resetFilterIndex()
+                            launcherViewModel.resetFilter(LauncherMode.INDEX)
                         },
                         onAddShortcut = onAddShortcut
                     )
@@ -295,8 +296,8 @@ fun IndexModeScreen(
                     val deferFullList = !loadAllAppsOnOpen && !allAppsRevealed && !isExpanded
                     val allItems = remember(
                         isExpanded,
-                        launcherState.indexSmartApps,
-                        launcherState.indexFilteredApps,
+                        launcherState.index.smartApps,
+                        launcherState.index.filteredApps,
                         launcherState.apps,
                         sortOrder,
                         gridSize,
@@ -305,14 +306,14 @@ fun IndexModeScreen(
                         when {
                             deferFullList -> emptyList()
                             isExpanded -> combineAppListsWithHeaders(
-                                launcherState.indexSmartApps,
-                                launcherState.indexFilteredApps,
+                                launcherState.index.smartApps,
+                                launcherState.index.filteredApps,
                                 sortOrder,
                                 isSearching = true,
                                 gridSize = gridSize
                             )
                             else -> combineAppListsWithHeaders(
-                                launcherState.indexSmartApps,
+                                launcherState.index.smartApps,
                                 launcherState.apps,
                                 sortOrder,
                                 isSearching = false,
@@ -341,9 +342,9 @@ fun IndexModeScreen(
                         onHideApp = { app ->
                             launcherViewModel.hideApp(app.getIdentifier())
                             // Reset to grid view if no apps left after hiding
-                            if (isExpanded && launcherState.indexFilteredApps.size == 1) {
+                            if (isExpanded && launcherState.index.filteredApps.size == 1) {
                                 indexViewModel.reset()
-                                launcherViewModel.resetFilterIndex()
+                                launcherViewModel.resetFilter(LauncherMode.INDEX)
                             }
                         },
                         onAddShortcut = onAddShortcut,

@@ -2,7 +2,6 @@ package com.joyal.swyplauncher.ui.settings
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -12,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -53,43 +51,13 @@ fun AppearanceCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        BentoColors.CardBackground.copy(alpha = 0.6f),
-                        BentoColors.CardBackground
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                color = BentoColors.BorderLight,
-                shape = RoundedCornerShape(24.dp)
-            )
-            .padding(24.dp)
+            .settingsCard()
+            .padding(SettingsCardPadding)
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.GridView,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = BentoColors.AccentGreen
-                )
-                Text(
-                    text = stringResource(R.string.appearance),
-                    color = BentoColors.TextLabel,
-                    style = BentoTypography.labelLarge
-                )
-            }
+            SettingsCardHeader(Icons.Outlined.GridView, stringResource(R.string.appearance))
             
             // Live Preview of Apps
             if (previewApps.isNotEmpty()) {

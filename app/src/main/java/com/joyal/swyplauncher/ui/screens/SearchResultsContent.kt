@@ -41,10 +41,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -73,6 +76,7 @@ import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.ShortcutIcon
 import com.joyal.swyplauncher.domain.model.ShortcutSearchItem
 import com.joyal.swyplauncher.ui.model.TriggerTarget
+import com.joyal.swyplauncher.ui.state.LauncherUiState
 import com.joyal.swyplauncher.ui.targets.TargetResultItem
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.ui.components.AppIconItem
@@ -87,9 +91,6 @@ import com.joyal.swyplauncher.ui.components.InteractiveTimeZoneConverter
 import com.joyal.swyplauncher.ui.components.InteractiveUnitConverter
 import com.joyal.swyplauncher.ui.components.ResultDisplay
 import com.joyal.swyplauncher.ui.model.AppListItem
-import com.joyal.swyplauncher.ui.state.CurrencyResultState
-import com.joyal.swyplauncher.ui.state.TimeZoneResultState
-import com.joyal.swyplauncher.ui.state.UnitResultState
 import com.joyal.swyplauncher.ui.util.combineAppListsWithHeaders
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
@@ -505,18 +506,9 @@ private fun SelectableCategoryHeaderRow(
     }
 }
 
-/**
- * The currency conversion panel. Wires the converter directly to
- * [LauncherViewModel.updateCurrencyConversion] for the given [mode], which is the
- * only thing that differed between modes at the call sites.
- */
+/** The space a converter has in place of the results: centered in it, scrolling when it has to. */
 @Composable
-fun CurrencyResultPanel(
-    state: CurrencyResultState,
-    mode: LauncherViewModel.CurrencyMode,
-    launcherViewModel: LauncherViewModel,
-    modifier: Modifier = Modifier,
-) {
+private fun ConverterPanel(modifier: Modifier, converter: @Composable () -> Unit) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -524,120 +516,7 @@ fun CurrencyResultPanel(
             .imePadding(),
         contentAlignment = Alignment.Center
     ) {
-        InteractiveCurrencyConverter(
-            state = state,
-            onAmountChanged = { isSource, amount ->
-                launcherViewModel.updateCurrencyConversion(
-                    amount = amount,
-                    fromCode = state.fromCode,
-                    toCode = state.toCode,
-                    isSourceChanged = isSource,
-                    mode = mode
-                )
-            },
-            onCurrencyChanged = { isSource, newCode ->
-                if (isSource) {
-                    launcherViewModel.updateCurrencyConversion(
-                        amount = state.targetAmount ?: 0.0,
-                        fromCode = newCode,
-                        toCode = state.toCode,
-                        isSourceChanged = false,
-                        mode = mode
-                    )
-                } else {
-                    launcherViewModel.updateCurrencyConversion(
-                        amount = state.sourceAmount,
-                        fromCode = state.fromCode,
-                        toCode = newCode,
-                        isSourceChanged = true,
-                        mode = mode
-                    )
-                }
-            }
-        )
-    }
-}
-
-/**
- * The unit conversion panel. Mirrors [CurrencyResultPanel], wiring the converter to
- * [LauncherViewModel.updateUnitConversion] for the given [mode].
- */
-@Composable
-fun UnitResultPanel(
-    state: UnitResultState,
-    mode: LauncherViewModel.CurrencyMode,
-    launcherViewModel: LauncherViewModel,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .imePadding(),
-        contentAlignment = Alignment.Center
-    ) {
-        InteractiveUnitConverter(
-            state = state,
-            onAmountChanged = { isSource, amount ->
-                launcherViewModel.updateUnitConversion(
-                    amount = amount,
-                    fromId = state.fromId,
-                    toId = state.toId,
-                    isSourceChanged = isSource,
-                    mode = mode
-                )
-            },
-            onUnitChanged = { isSource, newId ->
-                if (isSource) {
-                    launcherViewModel.updateUnitConversion(
-                        amount = state.targetAmount ?: 0.0,
-                        fromId = newId,
-                        toId = state.toId,
-                        isSourceChanged = false,
-                        mode = mode
-                    )
-                } else {
-                    launcherViewModel.updateUnitConversion(
-                        amount = state.sourceAmount,
-                        fromId = state.fromId,
-                        toId = newId,
-                        isSourceChanged = true,
-                        mode = mode
-                    )
-                }
-            }
-        )
-    }
-}
-
-/**
- * The time-zone conversion panel. Mirrors [CurrencyResultPanel], wiring the
- * converter's edit / swap / country-switch callbacks to [LauncherViewModel].
- */
-@Composable
-fun TimeZoneResultPanel(
-    state: TimeZoneResultState,
-    mode: LauncherViewModel.CurrencyMode,
-    launcherViewModel: LauncherViewModel,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .imePadding(),
-        contentAlignment = Alignment.Center
-    ) {
-        InteractiveTimeZoneConverter(
-            state = state,
-            onEditTime = { zoneId, hour, minute, pref ->
-                launcherViewModel.updateTimeZoneTime(zoneId, hour, minute, pref, mode)
-            },
-            onChangeCountry = { isPrimary, iso ->
-                launcherViewModel.changeTimeZoneCountry(isPrimary, iso, mode)
-            },
-            onSwap = { launcherViewModel.swapTimeZones(mode) }
-        )
+        converter()
     }
 }
 
@@ -754,48 +633,38 @@ private fun SearchActionButton(
  * grid, or the no-apps-found fallback — the same if/else ladder each screen used to
  * inline. Loading state stays with the caller (each wraps this differently).
  *
+ * @param launcherState what all modes share, and with [mode] the results to show
  * @param query the text to display/search with (recognized text, search query or transcription)
- * @param appsToShow apps to render alongside [smartApps] (all apps when not searching)
+ * @param appsToShow apps to render alongside the suggested ones (all apps when not searching)
  * @param loadAllAppsOnOpen user preference; when false the full list is deferred on open
  * @param allAppsRevealed whether the user has already revealed the full list this session
- * @param onRevealAllApps invoked by the "Show all apps" button to load the rest of the list
  */
 @Composable
 fun SearchModeResults(
+    mode: LauncherMode,
     query: String,
-    calculatorResult: String?,
-    currencyResult: CurrencyResultState?,
-    unitResult: UnitResultState?,
-    timeZoneResult: TimeZoneResultState?,
-    smartApps: List<AppInfo>,
-    appsToShow: List<AppInfo>,
-    hiddenApps: List<AppInfo>,
-    // Hidden apps that searches match ("show hidden apps in search" on)
-    searchableHiddenApps: List<AppInfo>,
-    sortOrder: AppSortOrder,
-    gridSize: Int,
-    cornerRadius: Float,
+    launcherState: LauncherUiState,
     gridState: LazyGridState,
-    newlyInstalledAppPackage: String?,
-    selectedAppIndex: Int,
-    onSetSelectedIndex: (Int) -> Unit,
     launcherViewModel: LauncherViewModel,
-    launcherMode: LauncherMode,
-    currencyMode: LauncherViewModel.CurrencyMode,
     onAddShortcut: ((String) -> Unit)?,
-    onAddGesture: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    shortcutResults: List<ShortcutSearchItem> = emptyList(),
-    // What the magic word or gesture shows besides apps and app shortcuts
-    targets: List<TriggerTarget> = emptyList(),
-    // Shortcut results are normally hidden when there's no text query (the plain full-app view).
-    // A matched gesture has no query yet still carries assigned shortcuts, so it opts in here.
-    forceShowShortcuts: Boolean = false,
+    appsToShow: List<AppInfo> = launcherState.results(mode).filteredApps,
+    onAddGesture: ((String) -> Unit)? = null,
     loadAllAppsOnOpen: Boolean = true,
-    allAppsRevealed: Boolean = true,
-    onRevealAllApps: () -> Unit = {},
+    allAppsRevealed: Boolean = true
 ) {
+    val gridSize by launcherViewModel.gridSize.collectAsState()
+    val cornerRadius by launcherViewModel.cornerRadius.collectAsState()
+    val sortOrder by launcherViewModel.appSortOrder.collectAsState()
+    val results = launcherState.results(mode)
+    val smartApps = results.smartApps
+    val shortcuts = results.shortcuts
+    val targets = results.targets
+    // Shortcut results are normally hidden when there's no text query (the plain full-app view).
+    // A matched gesture has no query yet still carries assigned shortcuts.
+    val showsGesture = results.gestureMatched
+
     // When the user has turned off "load all apps on open", defer ALL app content — including the
     // suggested apps row — until they reveal it, so the sheet opens as fast as possible. Only
     // applies while not searching (a query always shows full results).
@@ -803,39 +672,61 @@ fun SearchModeResults(
 
     // The welcome story types and speaks only what has an answer: no apps until it has been worked out
     val demo = LocalSheetDemo.current
-    if (demo != null && launcherMode == LauncherMode.VOICE && !demo.showsSpokenAnswer) return
-    if (demo != null && launcherMode != LauncherMode.HANDWRITING && calculatorResult == null &&
-        currencyResult == null && unitResult == null && timeZoneResult == null
+    if (demo != null && mode == LauncherMode.VOICE && !demo.showsSpokenAnswer) return
+    if (demo != null && mode != LauncherMode.HANDWRITING && results.calculator == null &&
+        results.currency == null && results.unit == null && results.timeZone == null
     ) return
 
     when {
-        calculatorResult != null -> ResultDisplay(
+        results.calculator != null -> ResultDisplay(
             inputText = CalculatorUtil.normalizeForDisplay(query),
-            resultText = "= $calculatorResult",
-            clipboardValue = calculatorResult,
+            resultText = "= ${results.calculator}",
+            clipboardValue = results.calculator,
             modifier = modifier
         )
 
-        currencyResult != null ->
-            CurrencyResultPanel(currencyResult, currencyMode, launcherViewModel, modifier)
+        results.currency != null -> ConverterPanel(modifier) {
+            InteractiveCurrencyConverter(
+                state = results.currency,
+                onConvert = { amount, from, to, isSourceChanged ->
+                    launcherViewModel.updateCurrencyConversion(amount, from, to, isSourceChanged, mode)
+                }
+            )
+        }
 
-        unitResult != null ->
-            UnitResultPanel(unitResult, currencyMode, launcherViewModel, modifier)
+        results.unit != null -> ConverterPanel(modifier) {
+            InteractiveUnitConverter(
+                state = results.unit,
+                onConvert = { amount, from, to, isSourceChanged ->
+                    launcherViewModel.updateUnitConversion(amount, from, to, isSourceChanged, mode)
+                }
+            )
+        }
 
-        timeZoneResult != null ->
-            TimeZoneResultPanel(timeZoneResult, currencyMode, launcherViewModel, modifier)
+        results.timeZone != null -> ConverterPanel(modifier) {
+            InteractiveTimeZoneConverter(
+                state = results.timeZone,
+                onEditTime = { zoneId, hour, minute, pref ->
+                    launcherViewModel.updateTimeZoneTime(zoneId, hour, minute, pref, mode)
+                },
+                onChangeCountry = { isPrimary, iso ->
+                    launcherViewModel.changeTimeZoneCountry(isPrimary, iso, mode)
+                },
+                onSwap = { launcherViewModel.swapTimeZones(mode) }
+            )
+        }
 
         deferFullList -> DeferredAppsPlaceholder(
-            onReveal = onRevealAllApps,
+            onReveal = launcherViewModel::revealAllApps,
             modifier = modifier
         )
 
-        smartApps.isNotEmpty() || appsToShow.isNotEmpty() || shortcutResults.isNotEmpty() || targets.isNotEmpty() -> {
-            val hiddenAppIds = remember(searchableHiddenApps) {
-                searchableHiddenApps.mapTo(HashSet()) { it.getIdentifier() }
+        smartApps.isNotEmpty() || appsToShow.isNotEmpty() || shortcuts.isNotEmpty() || targets.isNotEmpty() -> {
+            val hiddenAppIds = remember(launcherState.searchableHiddenApps) {
+                launcherState.searchableHiddenApps.mapTo(HashSet()) { it.getIdentifier() }
             }
             val combinedAppList = remember(
-                smartApps, appsToShow, shortcutResults, targets, sortOrder, query, gridSize, forceShowShortcuts
+                smartApps, appsToShow, shortcuts, targets, sortOrder, query, gridSize, showsGesture
             ) {
                 val apps = combineAppListsWithHeaders(
                     smartApps,
@@ -844,29 +735,31 @@ fun SearchModeResults(
                     isSearching = query.isNotEmpty(),
                     gridSize = gridSize,
                     // Only the plain full list: a matched gesture filters with no text query
-                    showAllAppsHeader = query.isEmpty() && !forceShowShortcuts
+                    showAllAppsHeader = query.isEmpty() && !showsGesture
                 )
                 // Shortcut matches follow the app matches, visually separated when both exist.
-                // A gesture match (forceShowShortcuts) surfaces them even with no text query.
+                // A gesture match (showsGesture) surfaces them even with no text query.
                 val results = when {
-                    shortcutResults.isEmpty() || (query.isEmpty() && !forceShowShortcuts) -> apps
-                    apps.isEmpty() -> shortcutResults.map { AppListItem.Shortcut(it) }
+                    shortcuts.isEmpty() || (query.isEmpty() && !showsGesture) -> apps
+                    apps.isEmpty() -> shortcuts.map { AppListItem.Shortcut(it) }
                     else -> apps + AppListItem.Divider +
-                        shortcutResults.map { AppListItem.Shortcut(it) }
+                        shortcuts.map { AppListItem.Shortcut(it) }
                 }
                 // Chosen for exactly this word or gesture, so ahead of everything that merely
                 // matches it
                 targets.map { AppListItem.Target(it) } + results
             }
             val scope = rememberCoroutineScope()
+            // Track menu state outside of LazyGrid items to prevent state loss
+            var selectedAppIndex by remember { mutableIntStateOf(-1) }
             AppResultGrid(
                 items = demo?.wantedFirst(combinedAppList) ?: combinedAppList,
                 gridSize = gridSize,
                 cornerRadius = cornerRadius,
                 gridState = gridState,
-                newlyInstalledAppPackage = newlyInstalledAppPackage,
+                newlyInstalledAppPackage = launcherState.newlyInstalledAppPackage,
                 selectedAppIndex = selectedAppIndex,
-                onSetSelectedIndex = onSetSelectedIndex,
+                onSetSelectedIndex = { selectedAppIndex = it },
                 onLaunchApp = { app ->
                     launcherViewModel.launchApp(app.packageName, app.activityName)
                     onDismiss()
@@ -898,7 +791,7 @@ fun SearchModeResults(
         }
 
         query.isNotEmpty() -> {
-            val isHiddenApp = hiddenApps.any { it.label.equals(query, ignoreCase = true) }
+            val isHiddenApp = launcherState.hiddenApps.any { it.label.equals(query, ignoreCase = true) }
             NoAppsFoundContent(
                 query = query,
                 isHiddenApp = isHiddenApp,

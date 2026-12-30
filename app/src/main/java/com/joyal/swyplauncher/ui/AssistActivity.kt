@@ -37,9 +37,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -825,6 +823,51 @@ fun AssistantScreen(
                         // Only while the welcome story plays the sheet: room for its caption
                         val captionRoom = LocalSheetDemo.current?.captionRoom ?: 0.dp
 
+                        val modePager: @Composable (Modifier) -> Unit = { pagerModifier ->
+                            HorizontalPager(
+                                state = pagerState,
+                                modifier = pagerModifier.glassBackdropSource(selectionBackdrop) {
+                                    appSelection.isActive && blurEnabled
+                                },
+                                beyondViewportPageCount = 0,
+                                // A swipe to another mode would drop the selection
+                                userScrollEnabled = modes.size > 1 && !appSelection.isActive
+                            ) { page ->
+                                when (val mode = modes[page]) {
+                                    LauncherMode.HANDWRITING -> HandwritingModeScreen(
+                                        onDismiss = { handleDismiss(true) },
+                                        launcherViewModel = launcherViewModel,
+                                        onAddShortcut = { onMagicWord(setOf(it)) },
+                                        onAddGesture = { onGesture(setOf(it)) }
+                                    )
+
+                                    LauncherMode.INDEX -> IndexModeScreen(
+                                        onDismiss = { handleDismiss(true) },
+                                        launcherViewModel = launcherViewModel,
+                                        isBlurEnabled = blurEnabled,
+                                        letterSwipeEnabled = modes.size == 1,
+                                        onAddShortcut = { onMagicWord(setOf(it)) }
+                                    )
+
+                                    LauncherMode.KEYBOARD -> KeyboardModeScreen(
+                                        onDismiss = { handleDismiss(true) },
+                                        launcherViewModel = launcherViewModel,
+                                        isActive = page == pagerState.currentPage,
+                                        isInitialMode = mode == initialMode,
+                                        isBlurEnabled = blurEnabled,
+                                        onAddShortcut = { onMagicWord(setOf(it)) }
+                                    )
+
+                                    LauncherMode.VOICE -> VoiceModeScreen(
+                                        onDismiss = { handleDismiss(true) },
+                                        launcherViewModel = launcherViewModel,
+                                        isActive = page == pagerState.currentPage,
+                                        onAddShortcut = { onMagicWord(setOf(it)) }
+                                    )
+                                }
+                            }
+                        }
+
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -838,62 +881,19 @@ fun AssistantScreen(
                                     val leftSystemInset = with(LocalDensity.current) {
                                         WindowInsets.systemBars.getLeft(this, LayoutDirection.Ltr).toDp()
                                     }
-                                    VerticalModeSwitcher(
+                                    ModeSwitcher(
                                         selectedMode = selectedMode,
                                         enabledModes = modes,
                                         onModeSelected = modeViewModel::setMode,
                                         onShowHiddenApps = authenticateForHiddenApps,
                                         isBlurEnabled = blurEnabled,
+                                        isVertical = true,
                                         modifier = Modifier
                                             .fillMaxHeight()
                                             .padding(start = leftSystemInset + notchPadding, end = 12.dp)
                                     )
 
-                                    HorizontalPager(
-                                        state = pagerState,
-                                        modifier = Modifier
-                                            .fillMaxHeight()
-                                            .weight(1f)
-                                            .glassBackdropSource(selectionBackdrop) {
-                                                appSelection.isActive && blurEnabled
-                                            },
-                                        beyondViewportPageCount = 0,
-                                        // A swipe to another mode would drop the selection
-                                        userScrollEnabled = modes.size > 1 && !appSelection.isActive
-                                    ) { page ->
-                                        when (val mode = modes[page]) {
-                                            LauncherMode.HANDWRITING -> HandwritingModeScreen(
-                                                onDismiss = { handleDismiss(true) },
-                                                launcherViewModel = launcherViewModel,
-                                                onAddShortcut = { onMagicWord(setOf(it)) },
-                                                onAddGesture = { onGesture(setOf(it)) }
-                                            )
-
-                                            LauncherMode.INDEX -> IndexModeScreen(
-                                                onDismiss = { handleDismiss(true) },
-                                                launcherViewModel = launcherViewModel,
-                                                isBlurEnabled = blurEnabled,
-                                                letterSwipeEnabled = modes.size == 1,
-                                                onAddShortcut = { onMagicWord(setOf(it)) }
-                                            )
-
-                                            LauncherMode.KEYBOARD -> KeyboardModeScreen(
-                                                onDismiss = { handleDismiss(true) },
-                                                launcherViewModel = launcherViewModel,
-                                                isActive = page == pagerState.currentPage,
-                                                isInitialMode = mode == initialMode,
-                                                isBlurEnabled = blurEnabled,
-                                                onAddShortcut = { onMagicWord(setOf(it)) }
-                                            )
-
-                                            LauncherMode.VOICE -> VoiceModeScreen(
-                                                onDismiss = { handleDismiss(true) },
-                                                launcherViewModel = launcherViewModel,
-                                                isActive = page == pagerState.currentPage,
-                                                onAddShortcut = { onMagicWord(setOf(it)) }
-                                            )
-                                        }
-                                    }
+                                    modePager(Modifier.fillMaxHeight().weight(1f))
                                 }
                             } else {
                                 Column(modifier = Modifier.fillMaxSize()) {
@@ -910,51 +910,7 @@ fun AssistantScreen(
                                             .padding(horizontal = 16.dp, vertical = 12.dp)
                                     )
 
-                                    HorizontalPager(
-                                        state = pagerState,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .weight(1f)
-                                            .glassBackdropSource(selectionBackdrop) {
-                                                appSelection.isActive && blurEnabled
-                                            },
-                                        beyondViewportPageCount = 0,
-                                        // A swipe to another mode would drop the selection
-                                        userScrollEnabled = modes.size > 1 && !appSelection.isActive
-                                    ) { page ->
-                                        when (val mode = modes[page]) {
-                                            LauncherMode.HANDWRITING -> HandwritingModeScreen(
-                                                onDismiss = { handleDismiss(true) },
-                                                launcherViewModel = launcherViewModel,
-                                                onAddShortcut = { onMagicWord(setOf(it)) },
-                                                onAddGesture = { onGesture(setOf(it)) }
-                                            )
-
-                                            LauncherMode.INDEX -> IndexModeScreen(
-                                                onDismiss = { handleDismiss(true) },
-                                                launcherViewModel = launcherViewModel,
-                                                isBlurEnabled = blurEnabled,
-                                                letterSwipeEnabled = modes.size == 1,
-                                                onAddShortcut = { onMagicWord(setOf(it)) }
-                                            )
-
-                                            LauncherMode.KEYBOARD -> KeyboardModeScreen(
-                                                onDismiss = { handleDismiss(true) },
-                                                launcherViewModel = launcherViewModel,
-                                                isActive = page == pagerState.currentPage,
-                                                isInitialMode = mode == initialMode,
-                                                isBlurEnabled = blurEnabled,
-                                                onAddShortcut = { onMagicWord(setOf(it)) }
-                                            )
-
-                                            LauncherMode.VOICE -> VoiceModeScreen(
-                                                onDismiss = { handleDismiss(true) },
-                                                launcherViewModel = launcherViewModel,
-                                                isActive = page == pagerState.currentPage,
-                                                onAddShortcut = { onMagicWord(setOf(it)) }
-                                            )
-                                        }
-                                    }
+                                    modePager(Modifier.fillMaxWidth().weight(1f))
                                 }
 
                                 androidx.compose.animation.AnimatedVisibility(
@@ -1169,6 +1125,7 @@ private fun InvertedCorners(
     }
 }
 
+/** The buttons that switch between the modes, and Settings: a row, or in landscape a column. */
 @Composable
 fun ModeSwitcher(
     selectedMode: LauncherMode,
@@ -1176,34 +1133,29 @@ fun ModeSwitcher(
     onModeSelected: (LauncherMode) -> Unit,
     onShowHiddenApps: () -> Unit,
     isBlurEnabled: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isVertical: Boolean = false
 ) {
     val context = LocalContext.current
 
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        val allModes = listOf(
-            Triple(R.drawable.ic_handwriting, stringResource(R.string.mode_draw), LauncherMode.HANDWRITING),
-            Triple(R.drawable.ic_index, stringResource(R.string.mode_index), LauncherMode.INDEX),
-            Triple(R.drawable.ic_keyboard, stringResource(R.string.mode_type), LauncherMode.KEYBOARD),
-            Triple(R.drawable.ic_microphone, stringResource(R.string.mode_voice), LauncherMode.VOICE)
-        )
-
-        val modes = enabledModes.mapNotNull { enabledMode ->
-            allModes.find { it.third == enabledMode }
-        }
-
-        modes.forEachIndexed { index, (icon, label, mode) ->
-            if (index > 0) Spacer(Modifier.width(8.dp))
+    val buttons: @Composable (Modifier) -> Unit = { buttonModifier ->
+        enabledModes.forEach { mode ->
+            val (icon, label) = when (mode) {
+                LauncherMode.HANDWRITING -> R.drawable.ic_handwriting to R.string.mode_draw
+                LauncherMode.INDEX -> R.drawable.ic_index to R.string.mode_index
+                LauncherMode.KEYBOARD -> R.drawable.ic_keyboard to R.string.mode_type
+                LauncherMode.VOICE -> R.drawable.ic_microphone to R.string.mode_voice
+            }
             ModeButton(
                 iconRes = icon,
-                label = label,
+                label = stringResource(label),
                 isSelected = selectedMode == mode,
                 onClick = { onModeSelected(mode) },
-                isBlurEnabled = isBlurEnabled
+                isBlurEnabled = isBlurEnabled,
+                modifier = buttonModifier
             )
         }
 
-        Spacer(Modifier.width(8.dp))
         ModeButton(
             iconRes = R.drawable.ic_settings,
             label = stringResource(R.string.settings),
@@ -1218,8 +1170,27 @@ fun ModeSwitcher(
                     })
             },
             onDoubleTap = onShowHiddenApps,
-            isBlurEnabled = isBlurEnabled
+            isBlurEnabled = isBlurEnabled,
+            modifier = buttonModifier
         )
+    }
+
+    if (isVertical) {
+        Column(
+            modifier = modifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+        ) {
+            buttons(Modifier.size(48.dp))
+        }
+    } else {
+        Row(
+            modifier = modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            buttons(Modifier.height(48.dp).weight(1f))
+        }
     }
 }
 
@@ -1244,11 +1215,12 @@ internal fun prewarmModeButtonShapes() {
 }
 
 @Composable
-fun RowScope.ModeButton(
+private fun ModeButton(
     iconRes: Int,
     label: String,
     isSelected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     onDoubleTap: (() -> Unit)? = null,
     isBlurEnabled: Boolean = false
 ) {
@@ -1282,9 +1254,7 @@ fun RowScope.ModeButton(
     }
 
     Box(
-        modifier = Modifier
-            .height(48.dp)
-            .weight(1f)
+        modifier = modifier
             .then(
                 if (onDoubleTap != null) {
                     Modifier.combinedClickable(
@@ -1333,172 +1303,6 @@ fun RowScope.ModeButton(
                         drawPath(composePath, backgroundColor)
 
                         // Draw semi-transparent white outline when blur is enabled
-                        if (isBlurEnabled) {
-                            drawPath(
-                                composePath,
-                                color = Color.White.copy(alpha = 0.2f),
-                                style = Stroke(width = 2f)
-                            )
-                        }
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = label,
-            tint = contentColor,
-            modifier = Modifier.size(24.dp)
-        )
-    }
-}
-
-/**
- * Vertical ModeSwitcher for landscape orientation.
- * Arranges mode buttons in a vertical column instead of horizontal row.
- */
-@Composable
-fun VerticalModeSwitcher(
-    selectedMode: LauncherMode,
-    enabledModes: List<LauncherMode>,
-    onModeSelected: (LauncherMode) -> Unit,
-    onShowHiddenApps: () -> Unit,
-    isBlurEnabled: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
-    ) {
-        val allModes = listOf(
-            Triple(R.drawable.ic_handwriting, stringResource(R.string.mode_draw), LauncherMode.HANDWRITING),
-            Triple(R.drawable.ic_index, stringResource(R.string.mode_index), LauncherMode.INDEX),
-            Triple(R.drawable.ic_keyboard, stringResource(R.string.mode_type), LauncherMode.KEYBOARD),
-            Triple(R.drawable.ic_microphone, stringResource(R.string.mode_voice), LauncherMode.VOICE)
-        )
-
-        val modes = enabledModes.mapNotNull { enabledMode ->
-            allModes.find { it.third == enabledMode }
-        }
-
-        modes.forEach { (icon, label, mode) ->
-            VerticalModeButton(
-                iconRes = icon,
-                label = label,
-                isSelected = selectedMode == mode,
-                onClick = { onModeSelected(mode) },
-                isBlurEnabled = isBlurEnabled
-            )
-        }
-
-        VerticalModeButton(
-            iconRes = R.drawable.ic_settings,
-            label = stringResource(R.string.settings),
-            isSelected = false,
-            onClick = {
-                context.startActivity(
-                    Intent(
-                        context,
-                        SettingsActivity::class.java
-                    ).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                    })
-            },
-            onDoubleTap = onShowHiddenApps,
-            isBlurEnabled = isBlurEnabled
-        )
-    }
-}
-
-@Composable
-fun ColumnScope.VerticalModeButton(
-    iconRes: Int,
-    label: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    onDoubleTap: (() -> Unit)? = null,
-    isBlurEnabled: Boolean = false
-) {
-    val isSettingsIcon = iconRes == R.drawable.ic_settings
-    val motionScheme = MotionScheme.expressive()
-
-    val (backgroundColor, contentColor) = when {
-        isSelected && isBlurEnabled -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
-        isSelected -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        isSettingsIcon -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
-        else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    val morphProgress = remember { Animatable(if (isSelected) 1f else 0f) }
-    val rotationDegrees = remember { Animatable(if (isSelected) 180f else 0f) }
-
-    LaunchedEffect(isSelected) {
-        launch {
-            morphProgress.animateTo(
-                if (isSelected) 1f else 0f,
-                motionScheme.slowSpatialSpec()
-            )
-        }
-        launch {
-            rotationDegrees.animateTo(
-                if (isSelected) 180f else 0f,
-                motionScheme.slowSpatialSpec()
-            )
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .size(48.dp) // Fixed size for vertical layout
-            .then(
-                if (onDoubleTap != null) {
-                    Modifier.combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onClick,
-                        onDoubleClick = onDoubleTap
-                    )
-                } else {
-                    Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onClick
-                    )
-                }
-            )
-            // Path cached across redraws; see ModeButton
-            .drawWithCache {
-                val androidPath = android.graphics.Path()
-
-                if (isSettingsIcon) {
-                    settingsButtonShape.toPath(androidPath)
-                } else {
-                    modeButtonMorph.toPath(morphProgress.value, androidPath)
-                }
-
-                val bounds = RectF()
-                androidPath.computeBounds(bounds, true)
-                val scale = size.minDimension / maxOf(bounds.width(), bounds.height())
-
-                Matrix().apply {
-                    setScale(scale, scale)
-                    postTranslate(
-                        (size.width - bounds.width() * scale) / 2f - bounds.left * scale,
-                        (size.height - bounds.height() * scale) / 2f - bounds.top * scale
-                    )
-                    androidPath.transform(this)
-                }
-
-                val composePath = androidPath.asComposePath()
-
-                onDrawBehind {
-                    rotate(rotationDegrees.value, center) {
-                        drawPath(composePath, backgroundColor)
-
                         if (isBlurEnabled) {
                             drawPath(
                                 composePath,

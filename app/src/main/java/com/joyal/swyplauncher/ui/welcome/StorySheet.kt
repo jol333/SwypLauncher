@@ -85,12 +85,12 @@ internal class StorySheet(
         recognizer.speech.value = ""
         voice.stopListening()
         voice.clearTranscription()
-        launcher.resetFilterVoice()
+        launcher.resetFilter(LauncherMode.VOICE)
         keyboard.setSearchQuery("")
-        launcher.resetFilterKeyboard()
+        launcher.resetFilter(LauncherMode.KEYBOARD)
         handwriting.clearStrokes()
         handwriting.recognitionDebounceMs = HandwritingViewModel.RECOGNITION_DEBOUNCE_MS
-        launcher.resetFilterHandwriting()
+        launcher.resetFilter(LauncherMode.HANDWRITING)
         demo.showsSpokenAnswer = false
         demo.wantedApp = null
         demo.converterBounds = Rect.Zero

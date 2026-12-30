@@ -34,9 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -71,7 +69,6 @@ import com.joyal.swyplauncher.domain.model.InkPoint
 import com.joyal.swyplauncher.domain.model.InkStroke
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.RecognitionResult
-import com.joyal.swyplauncher.ui.components.LocalAppSelection
 import com.joyal.swyplauncher.ui.components.TooltipAbove
 import com.joyal.swyplauncher.ui.components.animateInputAreaExpansion
 import com.joyal.swyplauncher.ui.util.smoothPath
@@ -79,7 +76,6 @@ import com.joyal.swyplauncher.ui.viewmodel.HandwritingViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.ui.welcome.InkPen
 import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlin.math.PI
 import kotlin.math.cos
@@ -108,20 +104,10 @@ fun HandwritingModeScreen(
     val handwritingState by handwritingViewModel.uiState.collectAsState()
     val matchedGesture by handwritingViewModel.matchedGesture.collectAsState()
     val launcherState by launcherViewModel.uiState.collectAsState()
-    val gridSize by launcherViewModel.gridSize.collectAsState()
-    val cornerRadius by launcherViewModel.cornerRadius.collectAsState()
-    val autoOpenSingleResult by launcherViewModel.autoOpenSingleResult.collectAsState()
+    val results = launcherState.handwriting
     val loadAllAppsOnOpen by launcherViewModel.loadAllAppsOnOpen.collectAsState()
     val allAppsRevealed by launcherViewModel.allAppsRevealed.collectAsState()
-    val sortOrder by launcherViewModel.appSortOrder.collectAsState()
-    // While picking apps, a search that narrows to one app must not open it. Read through
-    // rememberUpdatedState, not as an effect key: leaving selection must not re-run the effect
-    // (that would open the app the moment the user presses Done)
-    val selectionActive by rememberUpdatedState(LocalAppSelection.current?.isActive == true)
     val context = LocalContext.current
-
-    // Track menu state outside of LazyGrid items to prevent state loss
-    var selectedAppIndex by remember { mutableIntStateOf(-1) }
 
     val currentPath = remember { mutableStateListOf<Offset>() }
 
@@ -164,9 +150,6 @@ fun HandwritingModeScreen(
         }
     }
 
-    // Track if we were searching, to detect clear events and reset scroll
-    var wasSearching by remember { mutableStateOf(false) }
-
     // Filter apps based on matched custom gesture (priority) or recognized text
     LaunchedEffect(matchedGesture, handwritingState.recognizedText) {
         val gesture = matchedGesture
@@ -175,74 +158,18 @@ fun HandwritingModeScreen(
                 launcherViewModel.filterAppsByCustomGestureHandwriting(gesture.id, handwritingState.recognizedText)
 
             handwritingState.recognizedText.isNotEmpty() ->
-                launcherViewModel.filterAppsByPrefixHandwriting(handwritingState.recognizedText)
+                launcherViewModel.filterApps(LauncherMode.HANDWRITING, handwritingState.recognizedText)
 
-            else -> launcherViewModel.resetFilterHandwriting()
+            else -> launcherViewModel.resetFilter(LauncherMode.HANDWRITING)
         }
     }
 
-    // Re-apply filter when loading completes if there's an active search term
-    // This handles the case where user searches while apps are still loading
-    var wasLoading by remember { mutableStateOf(launcherState.isLoading) }
-    LaunchedEffect(launcherState.isLoading, handwritingState.recognizedText, matchedGesture) {
-        if (wasLoading && !launcherState.isLoading) {
-            val gesture = matchedGesture
-            when {
-                gesture != null ->
-                    launcherViewModel.filterAppsByCustomGestureHandwriting(gesture.id, handwritingState.recognizedText)
-
-                handwritingState.recognizedText.isNotEmpty() ->
-                    launcherViewModel.filterAppsByPrefixHandwriting(handwritingState.recognizedText)
-
-                else -> {}
-            }
-        }
-        wasLoading = launcherState.isLoading
-    }
-
-    // When recognized text/gesture is cleared (transition from active -> empty), reset scroll to top
-    LaunchedEffect(handwritingState.recognizedText, matchedGesture) {
-        val nowSearching =
-            handwritingState.recognizedText.isNotEmpty() || matchedGesture != null
-        if (wasSearching && !nowSearching) {
-            // Give time for the list to recompose with full app list before scrolling
-            delay(50)
-            gridScrollState.scrollToItem(0)
-        }
-        wasSearching = nowSearching
-    }
-
-    // Auto-open single result if enabled (treats gesture match as an active query)
-    LaunchedEffect(
-        launcherState.handwritingFilteredApps,
-        launcherState.handwritingShortcutResults,
-        launcherState.handwritingTargets,
-        autoOpenSingleResult,
-        handwritingState.recognizedText,
-        matchedGesture
-    ) {
-        val hasActiveQuery =
-            handwritingState.recognizedText.isNotEmpty() || matchedGesture != null
-        
-        if (!autoOpenSingleResult || !hasActiveQuery || selectionActive) return@LaunchedEffect
-        
-        val apps = launcherState.handwritingFilteredApps
-        val shortcuts = launcherState.handwritingShortcutResults
-        val targets = launcherState.handwritingTargets
-        
-        // Only auto-open when the total (apps + shortcuts + targets) is exactly one result
-        if (apps.size + shortcuts.size + targets.size != 1) return@LaunchedEffect
-        
-        delay(300) // Small delay to avoid accidental opens
-        if (selectionActive) return@LaunchedEffect // selection started during the delay
-        when {
-            apps.size == 1 -> launcherViewModel.launchApp(apps[0].packageName, apps[0].activityName)
-            shortcuts.size == 1 -> launcherViewModel.launchShortcut(shortcuts[0])
-            // The sheet stays to show why it couldn't be opened
-            !launcherViewModel.launchTarget(targets[0]) -> return@LaunchedEffect
-        }
-        onDismiss()
-    }
+    // A gesture match is an active query too
+    val isSearching = handwritingState.recognizedText.isNotEmpty() || matchedGesture != null
+    ScrollToTopWhenCleared(isSearching = isSearching, gridState = gridScrollState)
+    AutoOpenSingleResult(
+        results, isSearching, launcherViewModel, onDismiss, handwritingState.recognizedText, matchedGesture
+    )
 
     // Frame loop for the ink effects. It sleeps until ink appears, then runs while ink is visible
     // (and until the last sparkle has faded): the hue advances every frame, particles update at
@@ -288,7 +215,7 @@ fun HandwritingModeScreen(
     // Handle back button: clear strokes if any exist, otherwise close bottom sheet
     BackHandler(enabled = handwritingState.strokes.isNotEmpty()) {
         handwritingViewModel.clearStrokes()
-        launcherViewModel.resetFilterHandwriting()
+        launcherViewModel.resetFilter(LauncherMode.HANDWRITING)
         particles.clear()
         currentPath.clear()
     }
@@ -305,7 +232,7 @@ fun HandwritingModeScreen(
     // canvas, so the whole space is for writing. It shrinks to its usual height for the results.
     val listDeferred = !loadAllAppsOnOpen && !allAppsRevealed
     val canvasOnly = listDeferred &&
-            handwritingState.recognizedText.isEmpty() && !launcherState.handwritingGestureMatched
+            handwritingState.recognizedText.isEmpty() && !results.gestureMatched
     val expansion = animateInputAreaExpansion(canvasOnly)
 
     // Ink written on the expanded canvas shrinks along with it, so it doesn't end up under the
@@ -565,7 +492,7 @@ fun HandwritingModeScreen(
                     // From the results rather than matchedGesture: a gesture with nothing
                     // visible to show falls back to (and is labelled as) its recognized text
                     Text(
-                        text = if (launcherState.handwritingGestureMatched) {
+                        text = if (results.gestureMatched) {
                             stringResource(R.string.gesture_matched_label)
                         } else {
                             "${stringResource(R.string.recognized)} ${handwritingState.recognizedText}"
@@ -585,7 +512,7 @@ fun HandwritingModeScreen(
                                     if (handwritingState.strokes.size == 1) {
                                         // Last stroke - clear everything
                                         handwritingViewModel.clearStrokes()
-                                        launcherViewModel.resetFilterHandwriting()
+                                        launcherViewModel.resetFilter(LauncherMode.HANDWRITING)
                                         currentPath.clear()
                                         particles.clear()
                                     } else {
@@ -612,7 +539,7 @@ fun HandwritingModeScreen(
                         TextButton(
                             onClick = {
                                 handwritingViewModel.clearStrokes()
-                                launcherViewModel.resetFilterHandwriting()
+                                launcherViewModel.resetFilter(LauncherMode.HANDWRITING)
                                 // Also clear visual effects
                                 currentPath.clear()
                                 particles.clear()
@@ -647,8 +574,8 @@ fun HandwritingModeScreen(
         if (canvasOnly) return@Column
         // Text is recognized a moment before the apps are filtered by it. Until then the "results"
         // are still every app, which must not flash up when the list is deferred.
-        if (listDeferred && !launcherState.handwritingGestureMatched &&
-            launcherState.handwritingFilteredApps === launcherState.apps
+        if (listDeferred && !results.gestureMatched &&
+            results.filteredApps === launcherState.apps
         ) return@Column
         // Results fade in while a canvas that had the whole space makes room for them
         val resultsModifier = if (loadAllAppsOnOpen) Modifier else Modifier.graphicsLayer {
@@ -663,33 +590,15 @@ fun HandwritingModeScreen(
             }
         } else {
             SearchModeResults(
+                mode = LauncherMode.HANDWRITING,
                 query = handwritingState.recognizedText,
-                calculatorResult = launcherState.handwritingCalculatorResult,
-                currencyResult = launcherState.handwritingCurrencyResult,
-                unitResult = launcherState.handwritingUnitResult,
-                timeZoneResult = launcherState.handwritingTimeZoneResult,
-                smartApps = launcherState.handwritingSmartApps,
-                appsToShow = launcherState.handwritingFilteredApps,
-                hiddenApps = launcherState.hiddenApps,
-                searchableHiddenApps = launcherState.searchableHiddenApps,
-                sortOrder = sortOrder,
-                gridSize = gridSize,
-                cornerRadius = cornerRadius,
+                launcherState = launcherState,
                 gridState = gridScrollState,
-                newlyInstalledAppPackage = launcherState.newlyInstalledAppPackage,
-                selectedAppIndex = selectedAppIndex,
-                onSetSelectedIndex = { selectedAppIndex = it },
                 launcherViewModel = launcherViewModel,
-                launcherMode = LauncherMode.HANDWRITING,
-                currencyMode = LauncherViewModel.CurrencyMode.HANDWRITING,
                 onAddShortcut = onAddShortcut,
-                onAddGesture = onAddGesture,
                 onDismiss = onDismiss,
                 modifier = resultsModifier,
-                shortcutResults = launcherState.handwritingShortcutResults,
-                targets = launcherState.handwritingTargets,
-                // A matched gesture carries assigned shortcuts but no text query, so surface them.
-                forceShowShortcuts = launcherState.handwritingGestureMatched
+                onAddGesture = onAddGesture
             )
         }
     }

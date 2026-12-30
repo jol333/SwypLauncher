@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -36,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -49,8 +52,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -115,10 +120,9 @@ fun BentoSettingsScreen(
     var autoOpenSingleResult by remember {
         mutableStateOf(preferencesRepository.isAutoOpenSingleResultEnabled())
     }
-    var showModeOrderDialog by remember { mutableStateOf(false) }
-    var showLaunchOptionsDialog by remember { mutableStateOf(false) }
-    var showSortOrderDialog by remember { mutableStateOf(false) }
-    var showConversionDialog by remember { mutableStateOf(false) }
+    // One popup at a time; each grows out of its card
+    var openPopup by remember { mutableStateOf<SettingsPopup?>(null) }
+    val closePopup = { openPopup = null }
     // Track if user dismissed the bottom sheet in this session
     // Using screenEntryTimestamp as key forces reset each time user enters settings
     var userDismissedBottomSheet by remember(screenEntryTimestamp) { mutableStateOf(skipAssistantPrompt) }
@@ -161,7 +165,6 @@ fun BentoSettingsScreen(
     val systemBlurSupported = rememberSystemBlurSupported()
     
     // Language state
-    var showLanguageDialog by remember { mutableStateOf(false) }
     var currentLanguage by remember { mutableStateOf(preferencesRepository.getAppLanguage()) }
 
     val listState = rememberLazyListState()
@@ -177,7 +180,6 @@ fun BentoSettingsScreen(
             preferencesRepository.getEnabledConversionCategories() ?: ALL_CONVERSION_CATEGORIES.toSet()
         )
     }
-    var enabledConversionCount by remember { mutableIntStateOf(enabledConversionCategories.size) }
 
     // Calculate scroll progress for donate section animation
     val scrollProgress by remember {
@@ -195,119 +197,44 @@ fun BentoSettingsScreen(
         }
     }
 
-    // M3 Expressive spatial spring for jelly bounce effect
-    // Low damping (0.65) creates the bounce, medium stiffness for responsive feel
-    val expressiveSpatialSpring = spring<Float>(
-        dampingRatio = 0.65f,
-        stiffness = 300f
-    )
+    val modesPopup = rememberCardPopup(openPopup == SettingsPopup.MODES)
+    val waysPopup = rememberCardPopup(openPopup == SettingsPopup.WAYS_TO_OPEN)
+    val sortPopup = rememberCardPopup(openPopup == SettingsPopup.SORT_ORDER)
+    val languagePopup = rememberCardPopup(openPopup == SettingsPopup.LANGUAGE)
+    val conversionsPopup = rememberCardPopup(openPopup == SettingsPopup.CONVERSIONS)
+    val popups = listOf(modesPopup, waysPopup, sortPopup, languagePopup, conversionsPopup)
 
-    // Track card bounds for container transform
-    var launchModesCardBounds by remember { mutableStateOf(Rect.Zero) }
-    var sortAppsCardBounds by remember { mutableStateOf(Rect.Zero) }
-    var languageCardBounds by remember { mutableStateOf(Rect.Zero) }
-    var launchOptionsCardBounds by remember { mutableStateOf(Rect.Zero) }
-    var conversionCardBounds by remember { mutableStateOf(Rect.Zero) }
-
-    // Container transform animation progress (0 = card, 1 = popup)
-    val modeOrderProgress by animateFloatAsState(
-        targetValue = if (showModeOrderDialog) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.65f, // M3E spatial spring - jelly bounce
-            stiffness = 280f
-        ),
-        label = "modeOrderProgress"
+    // A card moves a little as its popup opens, and further to make room for its neighbour's
+    val modesShift = animateShift(
+        when (openPopup) { SettingsPopup.MODES -> (-8).dp; SettingsPopup.WAYS_TO_OPEN -> (-15).dp; else -> 0.dp }
     )
-
-    val sortOrderProgress by animateFloatAsState(
-        targetValue = if (showSortOrderDialog) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.65f, // M3E spatial spring - jelly bounce
-            stiffness = 280f
-        ),
-        label = "sortOrderProgress"
+    val waysShift = animateShift(
+        when (openPopup) { SettingsPopup.WAYS_TO_OPEN -> 8.dp; SettingsPopup.MODES -> 15.dp; else -> 0.dp }
     )
-    
-    val languageProgress by animateFloatAsState(
-        targetValue = if (showLanguageDialog) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.65f, // M3E spatial spring - jelly bounce
-            stiffness = 280f
-        ),
-        label = "languageProgress"
+    val autoOpenShift = animateShift(if (openPopup == SettingsPopup.SORT_ORDER) (-15).dp else 0.dp)
+    val sortShift = animateShift(if (openPopup == SettingsPopup.SORT_ORDER) 8.dp else 0.dp)
+    val languageShift = animateShift(
+        when (openPopup) { SettingsPopup.LANGUAGE -> 8.dp; SettingsPopup.CONVERSIONS -> (-15).dp; else -> 0.dp }
     )
-
-    val launchOptionsProgress by animateFloatAsState(
-        targetValue = if (showLaunchOptionsDialog) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.65f,
-            stiffness = 280f
-        ),
-        label = "launchOptionsProgress"
+    val conversionsShift = animateShift(
+        when (openPopup) { SettingsPopup.CONVERSIONS -> 8.dp; SettingsPopup.LANGUAGE -> 15.dp; else -> 0.dp }
     )
-
-    val conversionProgress by animateFloatAsState(
-        targetValue = if (showConversionDialog) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.65f,
-            stiffness = 280f
-        ),
-        label = "conversionProgress"
-    )
-
-    // Language & Conversions row pushes away when dialog opens
-    val density = LocalDensity.current
-    val conversionOffset by animateFloatAsState(
-        targetValue = if (showLanguageDialog) with(density) { 15.dp.toPx() } else if (showConversionDialog) with(density) { 8.dp.toPx() } else 0f,
-        animationSpec = expressiveSpatialSpring,
-        label = "conversionOffset"
-    )
-    val launchModesOffset by animateFloatAsState(
-        targetValue = if (showModeOrderDialog) with(density) { (-8).dp.toPx() } else if (showLaunchOptionsDialog) with(density) { (-15).dp.toPx() } else 0f,
-        animationSpec = expressiveSpatialSpring,
-        label = "launchModesOffset"
-    )
-
-    // Sort apps row: AutoOpenCard pushes left when SortOrderDialog opens
-    val autoOpenOffset by animateFloatAsState(
-        targetValue = if (showSortOrderDialog) with(density) { (-15).dp.toPx() } else 0f,
-        animationSpec = expressiveSpatialSpring,
-        label = "autoOpenOffset"
-    )
-    val sortAppsOffset by animateFloatAsState(
-        targetValue = if (showSortOrderDialog) with(density) { 8.dp.toPx() } else 0f,
-        animationSpec = expressiveSpatialSpring,
-        label = "sortAppsOffset"
-    )
-    
-    // Language card offset when dialog opens
-    val languageOffset by animateFloatAsState(
-        targetValue = if (showLanguageDialog) with(density) { 8.dp.toPx() } else if (showConversionDialog) with(density) { (-15).dp.toPx() } else 0f,
-        animationSpec = expressiveSpatialSpring,
-        label = "languageOffset"
-    )
-
-    // Launch options card offset when dialog opens
-    val launchOptionsOffset by animateFloatAsState(
-        targetValue = if (showLaunchOptionsDialog) with(density) { 8.dp.toPx() } else if (showModeOrderDialog) with(density) { 15.dp.toPx() } else 0f,
-        animationSpec = expressiveSpatialSpring,
-        label = "launchOptionsOffset"
-    )
-
-
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(BentoColors.BackgroundDark)
     ) {
-        val blurRadius = (modeOrderProgress * 10f + sortOrderProgress * 10f + languageProgress * 10f + launchOptionsProgress * 10f + conversionProgress * 10f).dp
-
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .blur(radius = blurRadius),
+                // Like Modifier.blur, but the radius is only read while drawing
+                .graphicsLayer {
+                    val radius = popups.fold(0f) { sum, popup -> sum + popup.progress * 10f }.dp.toPx()
+                    renderEffect = if (radius > 0f) BlurEffect(radius, radius, TileMode.Clamp) else null
+                    clip = true
+                },
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Image Header - full width, no margins, starts from top
@@ -397,27 +324,25 @@ fun BentoSettingsScreen(
                         .offset(y = (-32).dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    LaunchModesCard(
-                        count = enabledModesCount,
-                        onClick = { showModeOrderDialog = true },
+                    SettingsTile(
+                        onClick = { openPopup = SettingsPopup.MODES },
                         modifier = Modifier
                             .weight(1f)
-                            .onGloballyPositioned { coordinates ->
-                                launchModesCardBounds = coordinates.boundsInRoot()
-                            }
-                            .alpha(1f - modeOrderProgress), // Fade out as popup morphs in
-                        offsetX = launchModesOffset
-                    )
-                    LaunchOptionsCard(
-                        onClick = { showLaunchOptionsDialog = true },
+                            .growsInto(modesPopup, modesShift)
+                            .height(TileHeight),
+                        fadesIn = false
+                    ) {
+                        LaunchModesCardContent(count = enabledModesCount)
+                    }
+                    SettingsTile(
+                        onClick = { openPopup = SettingsPopup.WAYS_TO_OPEN },
                         modifier = Modifier
                             .weight(1f)
-                            .onGloballyPositioned { coordinates ->
-                                launchOptionsCardBounds = coordinates.boundsInRoot()
-                            }
-                            .alpha(1f - launchOptionsProgress),
-                        offsetX = launchOptionsOffset
-                    )
+                            .growsInto(waysPopup, waysShift)
+                            .height(TileHeight)
+                    ) {
+                        LaunchOptionsCardContent()
+                    }
                 }
             }
 
@@ -480,20 +405,20 @@ fun BentoSettingsScreen(
                             autoOpenSingleResult = it
                             preferencesRepository.setAutoOpenSingleResult(it)
                         },
-                        modifier = Modifier.weight(1f),
-                        offsetX = autoOpenOffset
-                    )
-                    SortAppsByCard(
-                        sortOrder = appSortOrder,
-                        onClick = { showSortOrderDialog = true },
                         modifier = Modifier
                             .weight(1f)
-                            .onGloballyPositioned { coordinates ->
-                                sortAppsCardBounds = coordinates.boundsInRoot()
-                            }
-                            .alpha(1f - sortOrderProgress), // Fade out as popup morphs in
-                        offsetX = sortAppsOffset
+                            .graphicsLayer { translationX = autoOpenShift.value }
                     )
+                    SettingsTile(
+                        onClick = { openPopup = SettingsPopup.SORT_ORDER },
+                        modifier = Modifier
+                            .weight(1f)
+                            .growsInto(sortPopup, sortShift)
+                            .heightIn(min = 180.dp)
+                            .fillMaxHeight()
+                    ) {
+                        SortAppsByCardContent(sortOrder = appSortOrder)
+                    }
                 }
             }
 
@@ -565,28 +490,26 @@ fun BentoSettingsScreen(
                         .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    LanguageCard(
-                        currentLanguage = currentLanguage,
-                        onClick = { showLanguageDialog = true },
+                    SettingsTile(
+                        onClick = { openPopup = SettingsPopup.LANGUAGE },
                         modifier = Modifier
                             .weight(1f)
-                            .onGloballyPositioned { coordinates ->
-                                languageCardBounds = coordinates.boundsInRoot()
-                            }
-                            .alpha(1f - languageProgress),
-                        offsetX = languageOffset
-                    )
-                    ConversionCategoriesCard(
-                        count = enabledConversionCount,
-                        onClick = { showConversionDialog = true },
+                            .growsInto(languagePopup, languageShift)
+                            .heightIn(min = 180.dp)
+                            .fillMaxHeight()
+                    ) {
+                        LanguageCardContent(currentLanguage = currentLanguage)
+                    }
+                    SettingsTile(
+                        onClick = { openPopup = SettingsPopup.CONVERSIONS },
                         modifier = Modifier
                             .weight(1f)
-                            .onGloballyPositioned { coordinates ->
-                                conversionCardBounds = coordinates.boundsInRoot()
-                            }
-                            .alpha(1f - conversionProgress),
-                        offsetX = conversionOffset
-                    )
+                            .growsInto(conversionsPopup, conversionsShift)
+                            .height(TileHeight),
+                        fadesIn = false
+                    ) {
+                        ConversionCategoriesCardContent(count = enabledConversionCategories.size)
+                    }
                 }
             }
 
@@ -600,32 +523,24 @@ fun BentoSettingsScreen(
                         .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    AppShortcutsCard(
-                        count = shortcutsCount,
-                        toFix = shortcutsToFix,
-                        onClick = {
-                            context.startActivity(
-                                Intent(
-                                    context,
-                                    ShortcutsActivity::class.java
-                                )
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    CustomGesturesCard(
-                        count = gesturesCount,
-                        toFix = gesturesToFix,
-                        onClick = {
-                            context.startActivity(
-                                Intent(
-                                    context,
-                                    CustomGesturesActivity::class.java
-                                )
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                    SettingsTile(
+                        onClick = { context.startActivity(Intent(context, ShortcutsActivity::class.java)) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(TileHeight),
+                        fadesIn = false
+                    ) {
+                        AppShortcutsCardContent(count = shortcutsCount, toFix = shortcutsToFix)
+                    }
+                    SettingsTile(
+                        onClick = { context.startActivity(Intent(context, CustomGesturesActivity::class.java)) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(TileHeight),
+                        fadesIn = false
+                    ) {
+                        CustomGesturesCardContent(count = gesturesCount, toFix = gesturesToFix)
+                    }
                 }
             }
 
@@ -736,126 +651,135 @@ fun BentoSettingsScreen(
             )
         }
 
-        // Container transform overlay for ModeOrderDialog
         ContainerTransformPopup(
-            isVisible = showModeOrderDialog || modeOrderProgress > 0f,
-            progress = modeOrderProgress,
-            cardBounds = launchModesCardBounds,
-            onDismiss = { showModeOrderDialog = false },
-            cardContent = {
-                LaunchModesCardContent(count = enabledModesCount)
-            },
-            popupContent = {
-                ModeOrderDialogContent(
-                    preferencesRepository = preferencesRepository,
-                    onDismiss = { showModeOrderDialog = false },
-                    onSave = { newCount -> enabledModesCount = newCount }
-                )
-            }
-        )
+            popup = modesPopup,
+            isOpen = openPopup == SettingsPopup.MODES,
+            onDismiss = closePopup,
+            cardContent = { LaunchModesCardContent(count = enabledModesCount) }
+        ) {
+            ModeOrderDialogContent(
+                preferencesRepository = preferencesRepository,
+                onDismiss = closePopup,
+                onSave = { newCount -> enabledModesCount = newCount }
+            )
+        }
 
-        // Container transform overlay for SortOrderDialog
         ContainerTransformPopup(
-            isVisible = showSortOrderDialog || sortOrderProgress > 0f,
-            progress = sortOrderProgress,
-            cardBounds = sortAppsCardBounds,
-            onDismiss = { showSortOrderDialog = false },
-            cardContent = {
-                SortAppsByCardContent(sortOrder = appSortOrder)
-            },
-            popupContent = {
-                SortOrderDialogContent(
-                    currentOrder = appSortOrder,
-                    onDismiss = { showSortOrderDialog = false },
-                    onSelect = { order ->
-                        appSortOrder = order
-                        preferencesRepository.setAppSortOrder(order)
-                        showSortOrderDialog = false
-                    },
-                    onUsageAccessRequested = preferencesRepository::setUsageSortAwaitingAccess,
-                    context = context
-                )
-            }
-        )
+            popup = sortPopup,
+            isOpen = openPopup == SettingsPopup.SORT_ORDER,
+            onDismiss = closePopup,
+            cardContent = { SortAppsByCardContent(sortOrder = appSortOrder) }
+        ) {
+            SortOrderDialogContent(
+                currentOrder = appSortOrder,
+                onDismiss = closePopup,
+                onSelect = { order ->
+                    appSortOrder = order
+                    preferencesRepository.setAppSortOrder(order)
+                    closePopup()
+                },
+                onUsageAccessRequested = preferencesRepository::setUsageSortAwaitingAccess,
+                context = context
+            )
+        }
 
-        // Container transform overlay for LanguageDialog
         ContainerTransformPopup(
-            isVisible = showLanguageDialog || languageProgress > 0f,
-            progress = languageProgress,
-            cardBounds = languageCardBounds,
-            onDismiss = { showLanguageDialog = false },
-            cardContent = {
-                LanguageCardContent(currentLanguage = currentLanguage)
-            },
-            popupContent = {
-                LanguageDialogContent(
-                    currentLanguage = currentLanguage,
-                    onDismiss = { showLanguageDialog = false },
-                    onSelect = { language ->
-                        currentLanguage = language
-                        preferencesRepository.setAppLanguage(language)
-                        LocaleManager.applyLanguage(language)
-                        onLanguageChanged()
-                        showLanguageDialog = false
-                    }
-                )
-            }
-        )
+            popup = languagePopup,
+            isOpen = openPopup == SettingsPopup.LANGUAGE,
+            onDismiss = closePopup,
+            cardContent = { LanguageCardContent(currentLanguage = currentLanguage) }
+        ) {
+            LanguageDialogContent(
+                currentLanguage = currentLanguage,
+                onDismiss = closePopup,
+                onSelect = { language ->
+                    currentLanguage = language
+                    preferencesRepository.setAppLanguage(language)
+                    LocaleManager.applyLanguage(language)
+                    onLanguageChanged()
+                    closePopup()
+                }
+            )
+        }
 
-        // Container transform overlay for LaunchOptionsDialog
         ContainerTransformPopup(
-            isVisible = showLaunchOptionsDialog || launchOptionsProgress > 0f,
-            progress = launchOptionsProgress,
-            cardBounds = launchOptionsCardBounds,
-            onDismiss = { showLaunchOptionsDialog = false },
-            cardContent = {
-                LaunchOptionsCardContent()
-            },
+            popup = waysPopup,
+            isOpen = openPopup == SettingsPopup.WAYS_TO_OPEN,
+            onDismiss = closePopup,
+            cardContent = { LaunchOptionsCardContent() },
             maxPopupWidth = 352.dp,
-            maxHeightFraction = 0.86f,
-            popupContent = {
-                LaunchOptionsDialogContent(
-                    openFromAppIcon = openFromAppIcon,
-                    onOpenFromAppIconChange = {
-                        openFromAppIcon = it
-                        preferencesRepository.setOpenFromAppIcon(it)
-                    },
-                    onDismiss = { showLaunchOptionsDialog = false }
-                )
-            }
-        )
+            maxHeightFraction = 0.86f
+        ) {
+            LaunchOptionsDialogContent(
+                openFromAppIcon = openFromAppIcon,
+                onOpenFromAppIconChange = {
+                    openFromAppIcon = it
+                    preferencesRepository.setOpenFromAppIcon(it)
+                },
+                onDismiss = closePopup
+            )
+        }
 
-        // Container transform overlay for ConversionCategoriesDialog
         ContainerTransformPopup(
-            isVisible = showConversionDialog || conversionProgress > 0f,
-            progress = conversionProgress,
-            cardBounds = conversionCardBounds,
-            onDismiss = { showConversionDialog = false },
-            cardContent = {
-                ConversionCategoriesCardContent(count = enabledConversionCount)
-            },
-            popupContent = {
-                ConversionCategoriesDialogContent(
-                    initialEnabled = enabledConversionCategories,
-                    onDismiss = { showConversionDialog = false },
-                    onSave = { categories ->
-                        enabledConversionCategories = categories
-                        enabledConversionCount = categories.size
-                        preferencesRepository.setEnabledConversionCategories(categories)
-                        showConversionDialog = false
-                    }
-                )
-            }
-        )
+            popup = conversionsPopup,
+            isOpen = openPopup == SettingsPopup.CONVERSIONS,
+            onDismiss = closePopup,
+            cardContent = { ConversionCategoriesCardContent(count = enabledConversionCategories.size) }
+        ) {
+            ConversionCategoriesDialogContent(
+                initialEnabled = enabledConversionCategories,
+                onDismiss = closePopup,
+                onSave = { categories ->
+                    enabledConversionCategories = categories
+                    preferencesRepository.setEnabledConversionCategories(categories)
+                    closePopup()
+                }
+            )
+        }
     }
 }
 
+private val TileHeight = 192.dp
+
+private enum class SettingsPopup { MODES, WAYS_TO_OPEN, SORT_ORDER, LANGUAGE, CONVERSIONS }
+
+/** A popup that grows out of a card. [progress] is how far it has: 0 is the card, 1 the popup. */
+private class CardPopup(progress: State<Float>) {
+    val progress by progress
+    var cardBounds by mutableStateOf(Rect.Zero)
+}
+
+@Composable
+private fun rememberCardPopup(isOpen: Boolean): CardPopup {
+    val progress = animateFloatAsState(
+        targetValue = if (isOpen) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 280f), // M3E spatial spring - jelly bounce
+        label = "popupProgress"
+    )
+    return remember { CardPopup(progress) }
+}
+
+/** How far a card is moved sideways, in pixels. */
+@Composable
+private fun animateShift(shift: Dp): State<Float> = animateFloatAsState(
+    targetValue = with(LocalDensity.current) { shift.toPx() },
+    animationSpec = spring(dampingRatio = 0.65f, stiffness = 300f),
+    label = "cardShift"
+)
+
+/** On the card that opens [popup]: it fades out as the popup morphs out of it. */
+private fun Modifier.growsInto(popup: CardPopup, shift: State<Float>): Modifier = this
+    .onGloballyPositioned { popup.cardBounds = it.boundsInRoot() }
+    .graphicsLayer {
+        alpha = 1f - popup.progress
+        clip = alpha != 1f
+    }
+    .graphicsLayer { translationX = shift.value }
 
 @Composable
 private fun ContainerTransformPopup(
-    isVisible: Boolean,
-    progress: Float,
-    cardBounds: Rect,
+    popup: CardPopup,
+    isOpen: Boolean,
     onDismiss: () -> Unit,
     cardContent: @Composable () -> Unit,
     // Upper limits: the popup never gets wider or taller than the screen allows
@@ -863,6 +787,10 @@ private fun ContainerTransformPopup(
     maxHeightFraction: Float = 0.8f,
     popupContent: @Composable () -> Unit
 ) {
+    val progress = popup.progress
+    val cardBounds = popup.cardBounds
+    val isVisible = isOpen || progress > 0f
+
     // Handle back press when popup is visible (progress > 0.5 means popup is mostly visible)
     BackHandler(enabled = isVisible && progress > 0.5f) {
         onDismiss()

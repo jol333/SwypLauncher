@@ -7,6 +7,7 @@ import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.data.repository.AppUsageRepository
 import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.domain.model.LaunchTarget
+import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.MagicWord
 import com.joyal.swyplauncher.domain.model.ShortcutIcon
 import com.joyal.swyplauncher.domain.model.ShortcutSearchItem
@@ -22,6 +23,7 @@ import com.joyal.swyplauncher.domain.usecase.GetSmartAppListUseCase
 import com.joyal.swyplauncher.ui.model.TriggerTarget
 import com.joyal.swyplauncher.ui.state.CurrencyResultState
 import com.joyal.swyplauncher.ui.state.LauncherUiState
+import com.joyal.swyplauncher.ui.state.ModeResults
 import com.joyal.swyplauncher.ui.state.TargetIssue
 import com.joyal.swyplauncher.ui.state.TimeZoneResultState
 import com.joyal.swyplauncher.ui.state.UnitResultState
@@ -63,71 +65,30 @@ class LauncherViewModel @Inject constructor(
     @param:ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
-    enum class CurrencyMode { KEYBOARD, VOICE, HANDWRITING }
-
     // Region for unit-conversion preferences (imperial vs metric, Indian numbering)
     private val unitRegion: UnitUtil.Region by lazy { UnitUtil.detectRegion(appContext) }
 
     // Auto-detected home time zone (no GPS) — the default side for time-zone conversion.
     private val homeTimeZone: TimeZoneUtil.Ref.ZoneRef by lazy { TimeZoneUtil.detectHome(appContext) }
 
-    private var keyboardCurrencyJob: Job? = null
-    private var voiceCurrencyJob: Job? = null
-    private var handwritingCurrencyJob: Job? = null
+    /** A mode's running search and currency conversion. Main thread. */
+    private class ModeJobs {
+        var filter: Job? = null
+        var currency: Job? = null
 
-    private var keyboardFilterJob: Job? = null
-    private var voiceFilterJob: Job? = null
-    private var handwritingFilterJob: Job? = null
-
-    /** Cancels [mode]'s running currency conversion, then tracks the one [start] launches. Main thread. */
-    private inline fun replaceCurrencyJob(mode: CurrencyMode, start: () -> Job) {
-        when (mode) {
-            CurrencyMode.KEYBOARD -> { keyboardCurrencyJob?.cancel(); keyboardCurrencyJob = start() }
-            CurrencyMode.VOICE -> { voiceCurrencyJob?.cancel(); voiceCurrencyJob = start() }
-            CurrencyMode.HANDWRITING -> { handwritingCurrencyJob?.cancel(); handwritingCurrencyJob = start() }
+        fun cancel() {
+            filter?.cancel()
+            currency?.cancel()
         }
     }
 
-    // Each search mode keeps its own converter results in LauncherUiState; these pick the
-    // fields that belong to a mode.
-    private fun LauncherUiState.currencyResult(mode: CurrencyMode) = when (mode) {
-        CurrencyMode.KEYBOARD -> keyboardCurrencyResult
-        CurrencyMode.VOICE -> voiceCurrencyResult
-        CurrencyMode.HANDWRITING -> handwritingCurrencyResult
-    }
-
-    private fun LauncherUiState.withCurrencyResult(mode: CurrencyMode, result: CurrencyResultState?) = when (mode) {
-        CurrencyMode.KEYBOARD -> copy(keyboardCurrencyResult = result)
-        CurrencyMode.VOICE -> copy(voiceCurrencyResult = result)
-        CurrencyMode.HANDWRITING -> copy(handwritingCurrencyResult = result)
-    }
-
-    private fun LauncherUiState.unitResult(mode: CurrencyMode) = when (mode) {
-        CurrencyMode.KEYBOARD -> keyboardUnitResult
-        CurrencyMode.VOICE -> voiceUnitResult
-        CurrencyMode.HANDWRITING -> handwritingUnitResult
-    }
-
-    private fun LauncherUiState.withUnitResult(mode: CurrencyMode, result: UnitResultState?) = when (mode) {
-        CurrencyMode.KEYBOARD -> copy(keyboardUnitResult = result)
-        CurrencyMode.VOICE -> copy(voiceUnitResult = result)
-        CurrencyMode.HANDWRITING -> copy(handwritingUnitResult = result)
-    }
-
-    private fun LauncherUiState.timeZoneResult(mode: CurrencyMode) = when (mode) {
-        CurrencyMode.KEYBOARD -> keyboardTimeZoneResult
-        CurrencyMode.VOICE -> voiceTimeZoneResult
-        CurrencyMode.HANDWRITING -> handwritingTimeZoneResult
-    }
-
-    private fun LauncherUiState.withTimeZoneResult(mode: CurrencyMode, result: TimeZoneResultState?) = when (mode) {
-        CurrencyMode.KEYBOARD -> copy(keyboardTimeZoneResult = result)
-        CurrencyMode.VOICE -> copy(voiceTimeZoneResult = result)
-        CurrencyMode.HANDWRITING -> copy(handwritingTimeZoneResult = result)
-    }
+    private val modeJobs = LauncherMode.entries.associateWith { ModeJobs() }
 
     private val _uiState = MutableStateFlow(LauncherUiState())
     val uiState: StateFlow<LauncherUiState> = _uiState.asStateFlow()
+
+    private inline fun updateResults(mode: LauncherMode, change: (ModeResults) -> ModeResults) =
+        _uiState.update { it.withResults(mode, change) }
 
     private val _gridSize = MutableStateFlow(preferencesRepository.getGridSize())
     val gridSize: StateFlow<Int> = _gridSize.asStateFlow()
@@ -163,12 +124,17 @@ class LauncherViewModel @Inject constructor(
     // Written on the main thread only (all filter entry points run there). Held as one immutable
     // value so a refresh can read a consistent snapshot from whichever thread it applies on.
     private data class ActiveFilters(
-        val keyboardQuery: String = "",
-        val voiceQuery: String = "",
-        val handwritingPrefix: String = "",
-        val handwritingGestureId: String? = null,
+        val queries: Map<LauncherMode, String> = emptyMap(),
+        val gestureId: String? = null,
         val indexLetter: Char? = null
-    )
+    ) {
+        fun query(mode: LauncherMode): String = queries[mode].orEmpty()
+
+        fun withQuery(mode: LauncherMode, query: String) = copy(
+            queries = queries + (mode to query),
+            gestureId = if (mode == LauncherMode.HANDWRITING) null else gestureId
+        )
+    }
 
     @Volatile
     private var activeFilters = ActiveFilters()
@@ -301,112 +267,93 @@ class LauncherViewModel @Inject constructor(
 
         // Snapshot the active filters before recomputing on Default.
         val filters = activeFilters
-        val keyboardQuery = filters.keyboardQuery
-        val voiceQuery = filters.voiceQuery
-        val handwritingPrefix = filters.handwritingPrefix
-        val indexLetter = filters.indexLetter
-
         // Searches and gesture matches also include hidden apps when that preference is on
         val searchPool = searchPool(result.apps, result.searchableHiddenApps)
-        // Null when no gesture is active, or the active one has nothing visible to show (then
-        // the handwriting mode falls back to its recognized text, like a fresh gesture match)
-        val gestureResults = filters.handwritingGestureId?.let { id ->
-            withContext(Dispatchers.Default) { gestureResults(searchPool, id) }
-        }
 
-        val (keyboard, voice, handwriting, index) = withContext(Dispatchers.Default) {
-            val keyboardWordApps = magicWordAppIds(magicWordFor(keyboardQuery), searchPool)
-            val voiceWordApps = magicWordAppIds(magicWordFor(voiceQuery), searchPool)
-            val handwritingWordApps = magicWordAppIds(magicWordFor(handwritingPrefix), searchPool)
-
-            val keyboard = refilterForRefresh(result) { _ ->
-                if (keyboardQuery.isBlank()) null
-                else searchPool.filter { matchesQueryOrMagicWord(it, keyboardQuery, keyboardWordApps, prefixMatch = false) }
-            }
-            val voice = refilterForRefresh(result) { _ ->
-                if (voiceQuery.isBlank()) null
-                else searchPool.filter { matchesQueryOrMagicWord(it, voiceQuery, voiceWordApps, prefixMatch = false) }
-            }
-            val handwriting = refilterForRefresh(result) { apps ->
-                when {
-                    gestureResults != null -> gestureResults.apps
-                    handwritingPrefix.isNotBlank() ->
-                        searchPool.filter { matchesQueryOrMagicWord(it, handwritingPrefix, handwritingWordApps, prefixMatch = true) }
-                    else -> null
-                }
-            }
-            val index = refilterForRefresh(result) { apps ->
-                indexLetter?.let { letter -> apps.filter { it.firstLetter == letter } }
-            }
-            listOf(keyboard, voice, handwriting, index)
-        }
-
-        // Recompute app-shortcut results for the active queries too, so a refresh commits apps
-        // and shortcuts together. Otherwise a refresh landing mid-search could publish a single
-        // filtered app while the shortcut list is momentarily empty, tripping auto-open.
-        // Off the main thread; each search is a cheap in-memory scan once the index is warm,
-        // and blank queries short-circuit to empty (the common non-searching refresh).
-        val (keyboardShortcuts, voiceShortcuts, handwritingShortcuts) =
-            withContext(Dispatchers.Default) {
-                suspend fun shortcutsFor(query: String, prefixMatch: Boolean) =
-                    if (query.isBlank()) emptyList()
-                    else runCatching { shortcutSearchRepository.search(query, prefixMatch) }
-                        .getOrDefault(emptyList())
-
-                Triple(
-                    shortcutsFor(keyboardQuery, prefixMatch = false),
-                    shortcutsFor(voiceQuery, prefixMatch = false),
-                    gestureResults?.shortcuts ?: shortcutsFor(handwritingPrefix, prefixMatch = true)
+        // The shortcuts of the active queries too, so a refresh commits apps and shortcuts
+        // together. Otherwise a refresh landing mid-search could publish a single filtered app
+        // while the shortcut list is momentarily empty, tripping auto-open. Off the main thread;
+        // each search is a cheap in-memory scan once the index is warm.
+        val refreshed = withContext(Dispatchers.Default) {
+            // Null when no gesture is active, or the active one has nothing visible to show (then
+            // the handwriting mode falls back to its recognized text, like a fresh gesture match)
+            val gesture = filters.gestureId?.let { gestureResults(searchPool, it) }
+            SEARCH_MODES.associateWith { mode ->
+                searchAfterRefresh(
+                    mode, filters.query(mode), gesture.takeIf { mode == LauncherMode.HANDWRITING }, result, searchPool
                 )
-            }
-
-        val keyboardTargets = magicWordTargets(magicWordFor(keyboardQuery), searchPool, keyboardShortcuts)
-        val voiceTargets = magicWordTargets(magicWordFor(voiceQuery), searchPool, voiceShortcuts)
-        val handwritingTargets = gestureResults?.targets
-            ?: magicWordTargets(magicWordFor(handwritingPrefix), searchPool, handwritingShortcuts)
+            } + (LauncherMode.INDEX to appsAfterRefresh(
+                result, filters.indexLetter?.let { letter -> result.apps.filter { it.firstLetter == letter } }
+            ))
+        }
 
         // May run off the main thread (cached pass), where a superseded load isn't stopped by a
         // dispatch back to main, so check before publishing.
         currentCoroutineContext().ensureActive()
-        _uiState.update {
-            it.copy(
+        _uiState.update { state ->
+            refreshed.entries.fold(state) { s, (mode, results) ->
+                // A refresh leaves an open converter alone
+                s.withResults(mode) {
+                    results.copy(calculator = it.calculator, currency = it.currency, unit = it.unit, timeZone = it.timeZone)
+                }
+            }.copy(
                 apps = result.apps,
                 searchableHiddenApps = result.searchableHiddenApps,
                 availableLetters = letters,
-                handwritingFilteredApps = handwriting.first,
-                handwritingSmartApps = handwriting.second,
-                handwritingShortcutResults = handwritingShortcuts,
-                handwritingTargets = handwritingTargets,
-                handwritingGestureMatched = gestureResults != null,
-                indexFilteredApps = index.first,
-                indexSmartApps = index.second,
-                keyboardFilteredApps = keyboard.first,
-                keyboardSmartApps = keyboard.second,
-                keyboardShortcutResults = keyboardShortcuts,
-                keyboardTargets = keyboardTargets,
-                voiceFilteredApps = voice.first,
-                voiceSmartApps = voice.second,
-                voiceShortcutResults = voiceShortcuts,
-                voiceTargets = voiceTargets,
                 newlyInstalledAppPackage = result.newlyInstalledPackage,
                 isLoading = isLoading,
                 error = null
             )
         }
+
+        // A search that came in meanwhile went through the old list, and has just been replaced
+        if (activeFilters != filters) withContext(Dispatchers.Main.immediate) { rerunFiltersChangedSince(filters) }
     }
 
-    /**
-     * (filtered, smart) lists for one mode after a refresh. [filter] returns null when the mode
-     * has no active filter, in which case the full refreshed lists are used as-is.
-     */
-    private suspend fun refilterForRefresh(
+    /** What [mode] shows after a refresh: its [query] (or [gesture]) again, or else every app. */
+    private suspend fun searchAfterRefresh(
+        mode: LauncherMode,
+        query: String,
+        gesture: GestureResults?,
         result: AppLoadResult,
-        filter: (List<AppInfo>) -> List<AppInfo>?
-    ): Pair<List<AppInfo>, List<AppInfo>> {
-        val filtered = filter(result.apps) ?: return result.apps to result.smartApps
-        if (filtered.isEmpty()) return filtered to emptyList()
-        val gridSize = preferencesRepository.getGridSize()
-        return filtered to getSmartAppListUseCase(filtered, gridSize, result.usageMap)
+        pool: List<AppInfo>
+    ): ModeResults {
+        if (gesture != null) {
+            return appsAfterRefresh(result, gesture.apps)
+                .copy(shortcuts = gesture.shortcuts, targets = gesture.targets, gestureMatched = true)
+        }
+        if (query.isBlank()) return appsAfterRefresh(result, null)
+        val magicWord = magicWordFor(query)
+        val shortcuts = searchShortcuts(query, mode)
+        return appsAfterRefresh(result, searchApps(query, mode, magicWord, pool))
+            .copy(shortcuts = shortcuts, targets = magicWordTargets(magicWord, pool, shortcuts))
+    }
+
+    /** The apps a mode shows after a refresh: every app when it has no active filter ([filtered] is null). */
+    private suspend fun appsAfterRefresh(result: AppLoadResult, filtered: List<AppInfo>?): ModeResults = when {
+        filtered == null -> ModeResults(result.apps, result.smartApps)
+        filtered.isEmpty() -> ModeResults()
+        else -> ModeResults(
+            filtered, getSmartAppListUseCase(filtered, preferencesRepository.getGridSize(), result.usageMap)
+        )
+    }
+
+    private fun rerunFiltersChangedSince(before: ActiveFilters) {
+        val now = activeFilters
+        for (mode in SEARCH_MODES) {
+            val query = now.query(mode)
+            val gestureId = now.gestureId.takeIf { mode == LauncherMode.HANDWRITING }
+            val gestureBefore = before.gestureId.takeIf { mode == LauncherMode.HANDWRITING }
+            when {
+                query == before.query(mode) && gestureId == gestureBefore -> {}
+                gestureId != null -> filterAppsByCustomGestureHandwriting(gestureId, query)
+                query.isEmpty() -> resetFilter(mode)
+                else -> filterApps(mode, query)
+            }
+        }
+        if (now.indexLetter != before.indexLetter) {
+            now.indexLetter?.let { filterAppsByFirstLetterIndex(it) } ?: resetFilter(LauncherMode.INDEX)
+        }
     }
 
     private fun observeAppChanges() {
@@ -419,113 +366,47 @@ class LauncherViewModel @Inject constructor(
         }
     }
 
-    // Keyboard mode filter
-    fun filterAppsKeyboard(query: String) {
-        activeFilters = activeFilters.copy(keyboardQuery = query)
-        keyboardFilterJob?.cancel()
-        keyboardCurrencyJob?.cancel()
-        keyboardFilterJob = launchModeFilter(query, CurrencyMode.KEYBOARD, prefixMatch = false)
+    /** Searches [mode] (not Index) for [query]: anywhere in a name, in handwriting only at its start. */
+    fun filterApps(mode: LauncherMode, query: String) {
+        activeFilters = activeFilters.withQuery(mode, query)
+        val jobs = modeJobs.getValue(mode)
+        jobs.cancel()
+        // Runs parse + filter + smart-app compute on Default so keystrokes aren't blocked.
+        jobs.filter = viewModelScope.launch(Dispatchers.Default) { runModeFilter(query, mode) }
     }
 
-    // Voice mode filter
-    fun filterAppsVoice(query: String) {
-        activeFilters = activeFilters.copy(voiceQuery = query)
-        voiceFilterJob?.cancel()
-        voiceCurrencyJob?.cancel()
-        voiceFilterJob = launchModeFilter(query, CurrencyMode.VOICE, prefixMatch = false)
-    }
-
-    // Handwriting mode filter by prefix
-    fun filterAppsByPrefixHandwriting(prefix: String) {
-        activeFilters = activeFilters.copy(
-            handwritingPrefix = prefix,
-            handwritingGestureId = null
-        )
-        handwritingFilterJob?.cancel()
-        handwritingCurrencyJob?.cancel()
-        handwritingFilterJob = launchModeFilter(prefix, CurrencyMode.HANDWRITING, prefixMatch = true)
-    }
-
-    // Runs parse + filter + smart-app compute on Default so keystrokes aren't blocked.
-    private fun launchModeFilter(query: String, mode: CurrencyMode, prefixMatch: Boolean): Job =
-        viewModelScope.launch(Dispatchers.Default) { runModeFilter(query, mode, prefixMatch) }
-
-    private suspend fun runModeFilter(query: String, mode: CurrencyMode, prefixMatch: Boolean) {
+    private suspend fun runModeFilter(query: String, mode: LauncherMode) {
         coroutineScope {
             val magicWord = magicWordFor(query)
             // A converter would take the place of what the user set the word up to show
-            val parseResult =
-                if (magicWord != null) ParseResult(null, null, null) else computeCalcOrCurrency(query)
+            val parseResult = if (magicWord != null) ParseResult() else computeCalcOrCurrency(query)
             ensureActive()
 
             val state = _uiState.value
             val pool = searchPool(state.apps, state.searchableHiddenApps)
-            val filtered = if (query.isBlank()) {
-                state.apps
-            } else {
-                val wordApps = magicWordAppIds(magicWord, pool)
-                pool.filter { matchesQueryOrMagicWord(it, query, wordApps, prefixMatch) }
-            }
-
-            val (smart, newlyInstalled) = if (filtered.isEmpty()) {
-                emptyList<AppInfo>() to null
-            } else {
-                val gridSize = preferencesRepository.getGridSize()
-                val smartList = getSmartAppListUseCase(filtered, gridSize)
-                smartList to getNewlyInstalledPackage(smartList)
-            }
-
-            // In-memory match against the prewarmed index; empty when the feature is off.
-            val shortcutResults = if (query.isBlank()) {
-                emptyList()
-            } else {
-                runCatching { shortcutSearchRepository.search(query, prefixMatch) }
-                    .getOrDefault(emptyList())
-            }
-            val targets = magicWordTargets(magicWord, pool, shortcutResults)
+            val filtered = if (query.isBlank()) state.apps else searchApps(query, mode, magicWord, pool)
+            val (smart, newlyInstalled) = computeSmartApps(filtered)
+            val shortcuts = searchShortcuts(query, mode)
+            val targets = magicWordTargets(magicWord, pool, shortcuts)
 
             ensureActive()
 
             _uiState.update { s ->
-                when (mode) {
-                    CurrencyMode.KEYBOARD -> s.copy(
-                        keyboardFilteredApps = filtered,
-                        keyboardSmartApps = smart,
-                        keyboardShortcutResults = shortcutResults,
-                        keyboardTargets = targets,
-                        newlyInstalledAppPackage = newlyInstalled,
-                        keyboardCalculatorResult = parseResult.calc,
-                        keyboardCurrencyResult = parseResult.currency,
-                        keyboardUnitResult = parseResult.unit,
-                        keyboardTimeZoneResult = parseResult.timeZone
+                s.withResults(mode) {
+                    ModeResults(
+                        filteredApps = filtered,
+                        smartApps = smart,
+                        shortcuts = shortcuts,
+                        targets = targets,
+                        calculator = parseResult.calc,
+                        currency = parseResult.currency,
+                        unit = parseResult.unit,
+                        timeZone = parseResult.timeZone
                     )
-                    CurrencyMode.VOICE -> s.copy(
-                        voiceFilteredApps = filtered,
-                        voiceSmartApps = smart,
-                        voiceShortcutResults = shortcutResults,
-                        voiceTargets = targets,
-                        newlyInstalledAppPackage = newlyInstalled,
-                        voiceCalculatorResult = parseResult.calc,
-                        voiceCurrencyResult = parseResult.currency,
-                        voiceUnitResult = parseResult.unit,
-                        voiceTimeZoneResult = parseResult.timeZone
-                    )
-                    CurrencyMode.HANDWRITING -> s.copy(
-                        handwritingFilteredApps = filtered,
-                        handwritingSmartApps = smart,
-                        handwritingShortcutResults = shortcutResults,
-                        handwritingTargets = targets,
-                        handwritingGestureMatched = false,
-                        newlyInstalledAppPackage = newlyInstalled,
-                        handwritingCalculatorResult = parseResult.calc,
-                        handwritingCurrencyResult = parseResult.currency,
-                        handwritingUnitResult = parseResult.unit,
-                        handwritingTimeZoneResult = parseResult.timeZone
-                    )
-                }
+                }.copy(newlyInstalledAppPackage = newlyInstalled)
             }
 
-            // Job-var access stays on Main to match other cancel sites
+            // The jobs are only touched on Main, like at the other cancel sites
             parseResult.parsed?.let {
                 withContext(Dispatchers.Main.immediate) {
                     launchCurrencyConversion(it, mode)
@@ -534,10 +415,32 @@ class LauncherViewModel @Inject constructor(
         }
     }
 
-    private data class ParseResult(
-        val calc: String?,
-        val currency: CurrencyResultState?,
-        val parsed: CurrencyUtil.Parsed?,
+    private fun searchApps(
+        query: String,
+        mode: LauncherMode,
+        magicWord: MagicWord?,
+        pool: List<AppInfo>
+    ): List<AppInfo> {
+        val wordApps = magicWordAppIds(magicWord, pool)
+        return pool.filter { app ->
+            app.getIdentifier() in wordApps ||
+                if (mode.matchesStartOnly) app.label.startsWith(query, ignoreCase = true)
+                else app.label.contains(query, ignoreCase = true)
+        }
+    }
+
+    /** In-memory match against the prewarmed index; empty when the feature is off. */
+    private suspend fun searchShortcuts(query: String, mode: LauncherMode): List<ShortcutSearchItem> =
+        if (query.isBlank()) emptyList()
+        else runCatching { shortcutSearchRepository.search(query, prefixMatch = mode.matchesStartOnly) }
+            .getOrDefault(emptyList())
+
+    private val LauncherMode.matchesStartOnly get() = this == LauncherMode.HANDWRITING
+
+    private class ParseResult(
+        val calc: String? = null,
+        val currency: CurrencyResultState? = null,
+        val parsed: CurrencyUtil.Parsed? = null,
         val unit: UnitResultState? = null,
         val timeZone: TimeZoneResultState? = null
     )
@@ -561,7 +464,6 @@ class LauncherViewModel @Inject constructor(
         if (parsed != null && isCategoryEnabled("CURRENCY")) {
             val needsLoad = !currencyRepository.hasRatesInMemory()
             return ParseResult(
-                calc = null,
                 currency = CurrencyResultState(
                     sourceAmount = parsed.amount,
                     targetAmount = null,
@@ -574,16 +476,15 @@ class LauncherViewModel @Inject constructor(
         }
         if (isCategoryEnabled("TIMEZONE")) {
             TimeZoneUtil.tryParse(input, homeTimeZone)?.let { p ->
-                return ParseResult(calc = null, currency = null, parsed = null, timeZone = buildTimeZoneState(p))
+                return ParseResult(timeZone = buildTimeZoneState(p))
             }
         }
         UnitUtil.tryParse(input, unitRegion)?.let { p ->
             if (isCategoryEnabled(p.category.name)) {
-                return ParseResult(null, null, null, buildUnitState(p))
+                return ParseResult(unit = buildUnitState(p))
             }
         }
-        val calc = CalculatorUtil.evaluate(input)
-        return ParseResult(calc, null, null)
+        return ParseResult(calc = CalculatorUtil.evaluate(input))
     }
 
     private fun buildTimeZoneState(p: TimeZoneUtil.Parsed): TimeZoneResultState {
@@ -598,13 +499,13 @@ class LauncherViewModel @Inject constructor(
         )
     }
 
-    private fun activeTimeZone(mode: CurrencyMode): TimeZoneResultState? =
-        _uiState.value.timeZoneResult(mode)
+    private fun activeTimeZone(mode: LauncherMode): TimeZoneResultState? =
+        _uiState.value.results(mode).timeZone
 
-    private fun commitTimeZone(state: TimeZoneResultState, mode: CurrencyMode) {
+    private fun commitTimeZone(state: TimeZoneResultState, mode: LauncherMode) {
         val built = TimeZoneUtil.build(state.primaryRef, state.secondaryRef, state.epochMillis, state.formatPref)
         val rebuilt = state.copy(primaryRows = built.primaryRows, secondaryRows = built.secondaryRows)
-        _uiState.update { it.withTimeZoneResult(mode, rebuilt) }
+        updateResults(mode) { it.copy(timeZone = rebuilt) }
     }
 
     /**
@@ -617,7 +518,7 @@ class LauncherViewModel @Inject constructor(
         hour: Int,
         minute: Int,
         pref: TimeZoneUtil.FormatPref?,
-        mode: CurrencyMode
+        mode: LauncherMode
     ) {
         val active = activeTimeZone(mode) ?: return
         val newEpoch = TimeZoneUtil.applyEditedTime(zoneId, hour, minute, active.epochMillis)
@@ -625,13 +526,13 @@ class LauncherViewModel @Inject constructor(
     }
 
     /** Swap which country/zone is primary (on top) and which is the target. */
-    fun swapTimeZones(mode: CurrencyMode) {
+    fun swapTimeZones(mode: LauncherMode) {
         val active = activeTimeZone(mode) ?: return
         commitTimeZone(active.copy(primaryRef = active.secondaryRef, secondaryRef = active.primaryRef), mode)
     }
 
     /** Change one side to a different country (from the dropdown). */
-    fun changeTimeZoneCountry(isPrimary: Boolean, iso: String, mode: CurrencyMode) {
+    fun changeTimeZoneCountry(isPrimary: Boolean, iso: String, mode: LauncherMode) {
         val active = activeTimeZone(mode) ?: return
         val ref = TimeZoneUtil.Ref.CountryRef(iso)
         var primary = if (isPrimary) ref else active.primaryRef
@@ -680,8 +581,8 @@ class LauncherViewModel @Inject constructor(
         )
 
     // Interactive unit edits (typing a value or changing a unit). Synchronous recompute.
-    fun updateUnitConversion(amount: Double, fromId: String, toId: String, isSourceChanged: Boolean, mode: CurrencyMode) {
-        val active = _uiState.value.unitResult(mode) ?: return
+    fun updateUnitConversion(amount: Double, fromId: String, toId: String, isSourceChanged: Boolean, mode: LauncherMode) {
+        val active = _uiState.value.results(mode).unit ?: return
 
         val newState = if (isSourceChanged) {
             val converted = UnitUtil.convert(amount, fromId, toId)
@@ -700,11 +601,11 @@ class LauncherViewModel @Inject constructor(
                 error = if (converted == null) convError(active.category) else null
             )
         }
-        _uiState.update { it.withUnitResult(mode, newState) }
+        updateResults(mode) { it.copy(unit = newState) }
     }
 
-    fun updateCurrencyConversion(amount: Double, fromCode: String, toCode: String, isSourceChanged: Boolean, mode: CurrencyMode) {
-        val active = _uiState.value.currencyResult(mode) ?: return
+    fun updateCurrencyConversion(amount: Double, fromCode: String, toCode: String, isSourceChanged: Boolean, mode: LauncherMode) {
+        val active = _uiState.value.results(mode).currency ?: return
 
         // Set immediate loading state if rates are not in memory, else we can compute immediately
         val needsLoad = !currencyRepository.hasRatesInMemory()
@@ -724,7 +625,7 @@ class LauncherViewModel @Inject constructor(
             toCode = toCode
         )
         
-        _uiState.update { it.withCurrencyResult(mode, pendingState) }
+        updateResults(mode) { it.copy(currency = pendingState) }
         
         launchCurrencyConversion(parsed, mode, isSourceChanged)
     }
@@ -736,41 +637,41 @@ class LauncherViewModel @Inject constructor(
      */
     private fun launchCurrencyConversion(
         parsed: CurrencyUtil.Parsed,
-        mode: CurrencyMode,
+        mode: LauncherMode,
         isSourceChanged: Boolean = true
     ) {
         val targetSourceAmount = parsed.amount
         val targetSourceCode = parsed.from
-        replaceCurrencyJob(mode) {
-            viewModelScope.launch(Dispatchers.Default) {
-                val result = currencyRepository.getRates()
+        val jobs = modeJobs.getValue(mode)
+        jobs.currency?.cancel()
+        jobs.currency = viewModelScope.launch(Dispatchers.Default) {
+            val result = currencyRepository.getRates()
 
-                val converted = (result as? CurrencyRepository.RatesResult.Success)?.let {
-                    CurrencyUtil.convert(parsed.amount, parsed.from, parsed.to, it.base, it.rates)
-                }
-                // Mapped back onto the source side when this was the inverse conversion
-                val newState = CurrencyResultState(
-                    sourceAmount = if (isSourceChanged) parsed.amount else converted ?: 0.0,
-                    targetAmount = if (isSourceChanged) converted else parsed.amount,
-                    error = when {
-                        result is CurrencyRepository.RatesResult.Error -> result.message
-                        converted == null -> appContext.getString(R.string.currency_unsupported)
-                        else -> null
-                    },
-                    fromCode = if (isSourceChanged) parsed.from else parsed.to,
-                    toCode = if (isSourceChanged) parsed.to else parsed.from
-                )
+            val converted = (result as? CurrencyRepository.RatesResult.Success)?.let {
+                CurrencyUtil.convert(parsed.amount, parsed.from, parsed.to, it.base, it.rates)
+            }
+            // Mapped back onto the source side when this was the inverse conversion
+            val newState = CurrencyResultState(
+                sourceAmount = if (isSourceChanged) parsed.amount else converted ?: 0.0,
+                targetAmount = if (isSourceChanged) converted else parsed.amount,
+                error = when {
+                    result is CurrencyRepository.RatesResult.Error -> result.message
+                    converted == null -> appContext.getString(R.string.currency_unsupported)
+                    else -> null
+                },
+                fromCode = if (isSourceChanged) parsed.from else parsed.to,
+                toCode = if (isSourceChanged) parsed.to else parsed.from
+            )
 
-                // Only commit if the user's current input still matches what was just converted
-                _uiState.update { s ->
-                    val active = s.currencyResult(mode)
-                    val currentCheckingAmount = if (isSourceChanged) active?.sourceAmount else active?.targetAmount
-                    val currentCheckingCode = if (isSourceChanged) active?.fromCode else active?.toCode
+            // Only commit if the user's current input still matches what was just converted
+            _uiState.update { s ->
+                val active = s.results(mode).currency
+                val currentCheckingAmount = if (isSourceChanged) active?.sourceAmount else active?.targetAmount
+                val currentCheckingCode = if (isSourceChanged) active?.fromCode else active?.toCode
 
-                    if (currentCheckingAmount != targetSourceAmount || currentCheckingCode != targetSourceCode) return@update s
+                if (currentCheckingAmount != targetSourceAmount || currentCheckingCode != targetSourceCode) return@update s
 
-                    s.withCurrencyResult(mode, newState)
-                }
+                s.withResults(mode) { it.copy(currency = newState) }
             }
         }
     }
@@ -781,52 +682,23 @@ class LauncherViewModel @Inject constructor(
      * [recognizedText] is searched instead.
      */
     fun filterAppsByCustomGestureHandwriting(gestureId: String, recognizedText: String) {
-        activeFilters = activeFilters.copy(
-            handwritingPrefix = recognizedText,
-            handwritingGestureId = gestureId
-        )
-        handwritingFilterJob?.cancel()
-        handwritingCurrencyJob?.cancel()
-        handwritingFilterJob = viewModelScope.launch(Dispatchers.Default) {
+        val mode = LauncherMode.HANDWRITING
+        activeFilters = activeFilters.withQuery(mode, recognizedText).copy(gestureId = gestureId)
+        val jobs = modeJobs.getValue(mode)
+        jobs.cancel()
+        jobs.filter = viewModelScope.launch(Dispatchers.Default) {
             val state = _uiState.value
             val results = gestureResults(searchPool(state.apps, state.searchableHiddenApps), gestureId)
             if (results == null) {
-                if (recognizedText.isNotBlank()) {
-                    runModeFilter(recognizedText, CurrencyMode.HANDWRITING, prefixMatch = true)
-                } else {
-                    val (smart, newlyInstalled) = computeSmartApps(state.apps)
-                    _uiState.update {
-                        it.copy(
-                            handwritingFilteredApps = state.apps,
-                            handwritingSmartApps = smart,
-                            handwritingShortcutResults = emptyList(),
-                            handwritingTargets = emptyList(),
-                            handwritingGestureMatched = false,
-                            newlyInstalledAppPackage = newlyInstalled,
-                            handwritingCalculatorResult = null,
-                            handwritingCurrencyResult = null,
-                            handwritingUnitResult = null,
-                            handwritingTimeZoneResult = null
-                        )
-                    }
-                }
+                if (recognizedText.isNotBlank()) runModeFilter(recognizedText, mode) else showAllApps(mode)
                 return@launch
             }
             val (smart, newlyInstalled) = computeSmartApps(results.apps)
             ensureActive()
-            _uiState.update {
-                it.copy(
-                    handwritingFilteredApps = results.apps,
-                    handwritingSmartApps = smart,
-                    handwritingShortcutResults = results.shortcuts,
-                    handwritingTargets = results.targets,
-                    handwritingGestureMatched = true,
-                    newlyInstalledAppPackage = newlyInstalled,
-                    handwritingCalculatorResult = null,
-                    handwritingCurrencyResult = null,
-                    handwritingUnitResult = null,
-                    handwritingTimeZoneResult = null
-                )
+            _uiState.update { s ->
+                s.withResults(mode) {
+                    ModeResults(results.apps, smart, results.shortcuts, results.targets, gestureMatched = true)
+                }.copy(newlyInstalledAppPackage = newlyInstalled)
             }
         }
     }
@@ -924,22 +796,16 @@ class LauncherViewModel @Inject constructor(
     private fun searchPool(apps: List<AppInfo>, searchableHiddenApps: List<AppInfo>): List<AppInfo> =
         if (searchableHiddenApps.isEmpty()) apps else apps + searchableHiddenApps
 
-    private fun matchesQueryOrMagicWord(
-        app: AppInfo,
-        query: String,
-        magicWordAppIds: Set<String>,
-        prefixMatch: Boolean
-    ): Boolean = app.getIdentifier() in magicWordAppIds ||
-        if (prefixMatch) app.label.startsWith(query, ignoreCase = true)
-        else app.label.contains(query, ignoreCase = true)
-
     // Index mode filter by first letter
     fun filterAppsByFirstLetterIndex(letter: Char) {
         activeFilters = activeFilters.copy(indexLetter = letter.uppercaseChar())
         viewModelScope.launch(Dispatchers.Default) {
             val filtered = _uiState.value.apps.filter { it.firstLetter == letter.uppercaseChar() }
             val (smart, newlyInstalled) = computeSmartApps(filtered)
-            _uiState.update { it.copy(indexFilteredApps = filtered, indexSmartApps = smart, newlyInstalledAppPackage = newlyInstalled) }
+            _uiState.update { s ->
+                s.withResults(LauncherMode.INDEX) { ModeResults(filtered, smart) }
+                    .copy(newlyInstalledAppPackage = newlyInstalled)
+            }
         }
     }
 
@@ -957,41 +823,21 @@ class LauncherViewModel @Inject constructor(
             .mapValues { (_, letterApps) -> getSmartAppListUseCase(letterApps, gridSize, usageMap) }
     }
 
-    // Reset filters for a specific mode
-    fun resetFilterHandwriting() {
-        activeFilters = activeFilters.copy(
-            handwritingPrefix = "",
-            handwritingGestureId = null
-        )
-        handwritingFilterJob?.cancel()
-        handwritingCurrencyJob?.cancel()
-        resetFilter { copy(handwritingFilteredApps = apps, handwritingSmartApps = it.first, handwritingShortcutResults = emptyList(), handwritingTargets = emptyList(), handwritingGestureMatched = false, newlyInstalledAppPackage = it.second, handwritingCalculatorResult = null, handwritingCurrencyResult = null, handwritingUnitResult = null, handwritingTimeZoneResult = null) }
+    /** Back to every app in [mode]. */
+    fun resetFilter(mode: LauncherMode) {
+        activeFilters = if (mode == LauncherMode.INDEX) activeFilters.copy(indexLetter = null)
+        else activeFilters.withQuery(mode, "")
+        modeJobs.getValue(mode).cancel()
+        viewModelScope.launch(Dispatchers.Default) { showAllApps(mode) }
     }
-    fun resetFilterIndex() {
-        activeFilters = activeFilters.copy(indexLetter = null)
-        resetFilter { copy(indexFilteredApps = apps, indexSmartApps = it.first, newlyInstalledAppPackage = it.second) }
-    }
-    fun resetFilterKeyboard() {
-        activeFilters = activeFilters.copy(keyboardQuery = "")
-        keyboardFilterJob?.cancel()
-        keyboardCurrencyJob?.cancel()
-        resetFilter { copy(keyboardFilteredApps = apps, keyboardSmartApps = it.first, keyboardShortcutResults = emptyList(), keyboardTargets = emptyList(), newlyInstalledAppPackage = it.second, keyboardCalculatorResult = null, keyboardCurrencyResult = null, keyboardUnitResult = null, keyboardTimeZoneResult = null) }
-    }
-    fun resetFilterVoice() {
-        activeFilters = activeFilters.copy(voiceQuery = "")
-        voiceFilterJob?.cancel()
-        voiceCurrencyJob?.cancel()
-        resetFilter { copy(voiceFilteredApps = apps, voiceSmartApps = it.first, voiceShortcutResults = emptyList(), voiceTargets = emptyList(), newlyInstalledAppPackage = it.second, voiceCalculatorResult = null, voiceCurrencyResult = null, voiceUnitResult = null, voiceTimeZoneResult = null) }
-    }
-    
-    // Helper: Reset filter for a mode
-    private fun resetFilter(updateState: LauncherUiState.(Pair<List<AppInfo>, String?>) -> LauncherUiState) {
-        viewModelScope.launch(Dispatchers.Default) {
-            val smartData = computeSmartApps(_uiState.value.apps)
-            _uiState.update { it.updateState(smartData) }
+
+    private suspend fun showAllApps(mode: LauncherMode) {
+        val (smart, newlyInstalled) = computeSmartApps(_uiState.value.apps)
+        _uiState.update { s ->
+            s.withResults(mode) { ModeResults(s.apps, smart) }.copy(newlyInstalledAppPackage = newlyInstalled)
         }
     }
-    
+
     // Helper: Compute smart apps and newly installed package
     private suspend fun computeSmartApps(apps: List<AppInfo>): Pair<List<AppInfo>, String?> {
         return if (apps.isEmpty()) {
@@ -1039,14 +885,9 @@ class LauncherViewModel @Inject constructor(
                 val gridSize = preferencesRepository.getGridSize()
                 val smartApps = getSmartAppListUseCase(_uiState.value.apps, gridSize)
                 val newlyInstalledPackage = getNewlyInstalledPackage(smartApps)
-                _uiState.update { 
-                    it.copy(
-                        handwritingSmartApps = smartApps,
-                        indexSmartApps = smartApps,
-                        keyboardSmartApps = smartApps,
-                        voiceSmartApps = smartApps,
-                        newlyInstalledAppPackage = newlyInstalledPackage
-                    ) 
+                _uiState.update { state ->
+                    LauncherMode.entries.fold(state) { s, mode -> s.withResults(mode) { it.copy(smartApps = smartApps) } }
+                        .copy(newlyInstalledAppPackage = newlyInstalledPackage)
                 }
             }
         }
@@ -1128,12 +969,10 @@ class LauncherViewModel @Inject constructor(
     fun hideShortcut(shortcut: ShortcutSearchItem) {
         preferencesRepository.addHiddenShortcut(shortcut.identifier())
         val id = shortcut.identifier()
-        _uiState.update {
-            it.copy(
-                keyboardShortcutResults = it.keyboardShortcutResults.filterNot { s -> s.identifier() == id },
-                voiceShortcutResults = it.voiceShortcutResults.filterNot { s -> s.identifier() == id },
-                handwritingShortcutResults = it.handwritingShortcutResults.filterNot { s -> s.identifier() == id }
-            )
+        _uiState.update { state ->
+            SEARCH_MODES.fold(state) { s, mode ->
+                s.withResults(mode) { it.copy(shortcuts = it.shortcuts.filterNot { shortcut -> shortcut.identifier() == id }) }
+            }
         }
     }
 
@@ -1298,5 +1137,8 @@ class LauncherViewModel @Inject constructor(
 
     companion object {
         const val MAX_CATEGORY_NAME_LENGTH = 30
+
+        // The modes that search by text; Index only narrows to a letter
+        private val SEARCH_MODES = LauncherMode.entries - LauncherMode.INDEX
     }
 }

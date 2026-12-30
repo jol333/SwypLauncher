@@ -1,13 +1,9 @@
 package com.joyal.swyplauncher.ui.settings
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -18,102 +14,23 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.AppLanguage
 import com.joyal.swyplauncher.ui.theme.BentoColors
 
 @Composable
-fun LanguageCard(
-    currentLanguage: AppLanguage,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    offsetX: Float = 0f
-) {
-    Box(
-        modifier = modifier
-            .graphicsLayer {
-                translationX = offsetX
-                // Transform from left edge for connected feel
-                transformOrigin = TransformOrigin(0f, 0.5f)
-                cameraDistance = 12f * density
-            }
-            .heightIn(min = 180.dp)
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        BentoColors.CardBackground.copy(alpha = 0.6f),
-                        BentoColors.CardBackground
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                color = BentoColors.BorderLight,
-                shape = RoundedCornerShape(24.dp)
-            )
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(24.dp)
-    ) {
-        LanguageCardContent(currentLanguage = currentLanguage)
-    }
-}
-
-@Composable
 fun LanguageCardContent(currentLanguage: AppLanguage) {
-    Column {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Translate,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = BentoColors.AccentGreen
-            )
-            Text(
-                text = stringResource(R.string.language),
-                color = BentoColors.TextLabel,
-                style = BentoTypography.labelLarge
-            )
-        }
-        
-        Spacer(Modifier.weight(1f))
-        
-        // Show native language name prominently
-        Text(
-            text = currentLanguage.nativeName,
-            style = BentoTypography.displayLarge,
-            color = BentoColors.AccentGreen,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Visible
-        )
-        
-        // Show English name as secondary text (except for System Default)
-        Text(
-            text = if (currentLanguage == AppLanguage.SYSTEM) {
-                stringResource(R.string.system_default)
-            } else {
-                currentLanguage.displayName
-            },
-            color = BentoColors.TextSecondary,
-            style = BentoTypography.bodyMedium
-        )
-    }
+    SettingsTileContent(
+        icon = Icons.Outlined.Translate,
+        title = stringResource(R.string.language),
+        // The language's own name, and its English one below
+        value = currentLanguage.nativeName,
+        description = if (currentLanguage == AppLanguage.SYSTEM) stringResource(R.string.system_default)
+        else currentLanguage.displayName
+    )
 }
 
 @Composable

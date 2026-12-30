@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.ui.theme.BentoColors
@@ -120,263 +119,54 @@ fun TrySwypLauncherCard(
 }
 
 @Composable
-fun LaunchModesCard(
-    count: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    offsetX: Float = 0f
-) {
-    Box(
-        modifier = modifier
-            .graphicsLayer {
-                translationX = offsetX
-            }
-            .height(192.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        BentoColors.CardBackground.copy(alpha = 0.6f),
-                        BentoColors.CardBackground
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                color = BentoColors.BorderLight,
-                shape = RoundedCornerShape(24.dp)
-            )
-            .clickable { onClick() }
-            .padding(24.dp)
-    ) {
-        LaunchModesCardContent(count = count)
-    }
-}
-
-@Composable
 fun LaunchModesCardContent(count: Int) {
-    Column {
-        // Header with icon
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.TouchApp,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = BentoColors.AccentGreen
-            )
-            Text(
-                text = stringResource(R.string.launch_modes),
-                color = BentoColors.TextLabel,
-                style = BentoTypography.labelLarge
-            )
-        }
-        
-        Spacer(Modifier.weight(1f))
-        
-        // Large count
-        Text(
-            text = count.toString(),
-            color = BentoColors.AccentGreen,
-            style = BentoTypography.displayLarge
-        )
-        
-        Text(
-            text = stringResource(R.string.modes_selected),
-            color = BentoColors.TextSecondary,
-            style = BentoTypography.bodyMedium
-        )
-    }
-}
-
-@Composable
-fun AppShortcutsCard(
-    count: Int,
-    // How many hold something that can't be opened any more
-    toFix: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .height(192.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        BentoColors.CardBackground.copy(alpha = 0.6f),
-                        BentoColors.CardBackground
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                color = BentoColors.BorderLight,
-                shape = RoundedCornerShape(24.dp)
-            )
-            .clickable { onClick() }
-            .padding(24.dp)
-    ) {
-        Column {
-            // Header with icon
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.Label,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = BentoColors.AccentGreen
-                )
-                Text(
-                    text = stringResource(R.string.app_shortcuts),
-                    color = BentoColors.TextLabel,
-                    style = BentoTypography.labelLarge
-                )
-            }
-            
-            Spacer(Modifier.weight(1f))
-            
-            // Large count
-            Text(
-                text = count.toString(),
-                color = BentoColors.AccentGreen,
-                style = BentoTypography.displayLarge
-            )
-            
-            Text(
-                text = if (toFix > 0) pluralStringResource(R.plurals.count_need_a_fix, toFix, toFix)
-                else if (count == 1) stringResource(R.string.active_shortcut_singular) else stringResource(R.string.active_shortcuts_plural),
-                color = if (toFix > 0) BentoColors.Attention else BentoColors.TextSecondary,
-                style = BentoTypography.bodyMedium
-            )
-        }
-    }
-}
-
-@Composable
-fun CustomGesturesCard(
-    count: Int,
-    // How many hold something that can't be opened any more
-    toFix: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .height(192.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        BentoColors.CardBackground.copy(alpha = 0.6f),
-                        BentoColors.CardBackground
-                    )
-                )
-            )
-            .border(1.dp, BentoColors.BorderLight, RoundedCornerShape(24.dp))
-            .clickable { onClick() }
-            .padding(24.dp)
-    ) {
-        Column {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Gesture,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = BentoColors.AccentGreen
-                )
-                Text(
-                    text = stringResource(R.string.gestures_card_title),
-                    color = BentoColors.TextLabel,
-                    style = BentoTypography.labelLarge
-                )
-            }
-            
-            Spacer(Modifier.weight(1f))
-            
-            Text(
-                text = count.toString(),
-                color = BentoColors.AccentGreen,
-                style = BentoTypography.displayLarge
-            )
-            Text(
-                text = if (toFix > 0) pluralStringResource(R.plurals.count_need_a_fix, toFix, toFix)
-                else if (count == 1) stringResource(R.string.active_gesture_singular)
-                else stringResource(R.string.active_gesture_plural),
-                color = if (toFix > 0) BentoColors.Attention else BentoColors.TextSecondary,
-                style = BentoTypography.bodyMedium
-            )
-        }
-    }
-}
-
-@Composable
-fun ConversionCategoriesCard(
-    count: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    offsetX: Float = 0f
-) {
-    Box(
-        modifier = modifier
-            .graphicsLayer { translationX = offsetX }
-            .height(192.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        BentoColors.CardBackground.copy(alpha = 0.6f),
-                        BentoColors.CardBackground
-                    )
-                )
-            )
-            .border(1.dp, BentoColors.BorderLight, RoundedCornerShape(24.dp))
-            .clickable { onClick() }
-            .padding(24.dp)
-    ) {
-        ConversionCategoriesCardContent(count = count)
-    }
+    SettingsTileContent(
+        icon = Icons.Outlined.TouchApp,
+        title = stringResource(R.string.launch_modes),
+        value = count.toString(),
+        description = stringResource(R.string.modes_selected)
+    )
 }
 
 @Composable
 fun ConversionCategoriesCardContent(count: Int) {
-    Column {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Calculate,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = BentoColors.AccentGreen
-            )
-            Text(
-                text = stringResource(R.string.conversions_card_title),
-                color = BentoColors.TextLabel,
-                style = BentoTypography.labelLarge
-            )
-        }
-        
-        Spacer(Modifier.weight(1f))
-        
-        Text(
-            text = count.toString(),
-            color = BentoColors.AccentGreen,
-            style = BentoTypography.displayLarge
+    SettingsTileContent(
+        icon = Icons.Outlined.Calculate,
+        title = stringResource(R.string.conversions_card_title),
+        value = count.toString(),
+        description = stringResource(
+            if (count == 1) R.string.categories_enabled_singular else R.string.categories_enabled_plural
         )
-        Text(
-            text = if (count == 1) stringResource(R.string.categories_enabled_singular)
-            else stringResource(R.string.categories_enabled_plural),
-            color = BentoColors.TextSecondary,
-            style = BentoTypography.bodyMedium
-        )
-    }
+    )
 }
+
+/** Magic words. [toFix] is how many hold something that can't be opened any more. */
+@Composable
+fun AppShortcutsCardContent(count: Int, toFix: Int) {
+    SettingsTileContent(
+        icon = Icons.AutoMirrored.Outlined.Label,
+        title = stringResource(R.string.app_shortcuts),
+        value = count.toString(),
+        description = needAFix(toFix) ?: stringResource(
+            if (count == 1) R.string.active_shortcut_singular else R.string.active_shortcuts_plural
+        ),
+        descriptionColor = if (toFix > 0) BentoColors.Attention else BentoColors.TextSecondary
+    )
+}
+
+@Composable
+fun CustomGesturesCardContent(count: Int, toFix: Int) {
+    SettingsTileContent(
+        icon = Icons.Outlined.Gesture,
+        title = stringResource(R.string.gestures_card_title),
+        value = count.toString(),
+        description = needAFix(toFix) ?: stringResource(
+            if (count == 1) R.string.active_gesture_singular else R.string.active_gesture_plural
+        ),
+        descriptionColor = if (toFix > 0) BentoColors.Attention else BentoColors.TextSecondary
+    )
+}
+
+@Composable
+private fun needAFix(count: Int): String? =
+    if (count > 0) pluralStringResource(R.plurals.count_need_a_fix, count, count) else null
