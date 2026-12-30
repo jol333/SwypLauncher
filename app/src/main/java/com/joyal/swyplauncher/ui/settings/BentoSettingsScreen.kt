@@ -65,11 +65,14 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.AppInfo
 import com.joyal.swyplauncher.domain.model.IconPackInfo
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.ui.theme.BentoColors
+import com.joyal.swyplauncher.util.UsageStatsHelper
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -95,6 +98,7 @@ fun BentoSettingsScreen(
     iconPackShowcase: List<ImageBitmap> = emptyList(),
     onLanguageChanged: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     var gridSize by remember { mutableIntStateOf(preferencesRepository.getGridSize()) }
     var cornerRadius by remember { mutableFloatStateOf(preferencesRepository.getCornerRadius()) }
     // Applying an icon pack (on the icon pack screen) also changes the corner radius
@@ -120,6 +124,10 @@ fun BentoSettingsScreen(
         mutableStateOf(preferencesRepository.isOpenFromAppIconEnabled())
     }
     var appSortOrder by remember { mutableStateOf(preferencesRepository.getAppSortOrder()) }
+    // Usage access may have been granted or revoked meanwhile, and the assistant has a sort menu too
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        appSortOrder = UsageStatsHelper.resolveSortOrder(context, preferencesRepository)
+    }
     var loadAllAppsOnOpen by remember {
         mutableStateOf(preferencesRepository.isLoadAllAppsOnOpenEnabled())
     }
@@ -148,7 +156,6 @@ fun BentoSettingsScreen(
     var currentLanguage by remember { mutableStateOf(preferencesRepository.getAppLanguage()) }
 
     val listState = rememberLazyListState()
-    val context = LocalContext.current
 
     // Get enabled modes count (mutable to update when dialog saves)
     var enabledModesCount by remember {
@@ -762,6 +769,7 @@ fun BentoSettingsScreen(
                         preferencesRepository.setAppSortOrder(order)
                         showSortOrderDialog = false
                     },
+                    onUsageAccessRequested = preferencesRepository::setUsageSortAwaitingAccess,
                     context = context
                 )
             }

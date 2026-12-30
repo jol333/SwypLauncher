@@ -198,7 +198,14 @@ class LauncherViewModel @Inject constructor(
         }
     }
     
+    /** Without usage access, "Usage" is only remembered: the order stays until access is granted. */
     fun setAppSortOrder(order: com.joyal.swyplauncher.domain.repository.AppSortOrder) {
+        if (order == com.joyal.swyplauncher.domain.repository.AppSortOrder.USAGE &&
+            !recordAppUsageUseCase.hasUsageStatsPermission()
+        ) {
+            preferencesRepository.setUsageSortAwaitingAccess()
+            return
+        }
         preferencesRepository.setAppSortOrder(order)
         _appSortOrder.value = order
         loadApps() // Reload to apply new sort order
@@ -268,7 +275,10 @@ class LauncherViewModel @Inject constructor(
         val (hiddenList, filteredApps) = categorizedApps.partition { it.getIdentifier() in hiddenApps }
 
         val usageMap = usageMapOverride ?: recordAppUsageUseCase.getUsageMap()
-        val sortOrder = preferencesRepository.getAppSortOrder()
+        // Usage access may have been granted or revoked since the order was picked
+        val sortOrder = com.joyal.swyplauncher.util.UsageStatsHelper
+            .resolveSortOrder(appContext, preferencesRepository)
+        _appSortOrder.value = sortOrder
         val apps = com.joyal.swyplauncher.ui.util.sortApps(filteredApps, sortOrder, usageMap)
         val searchableHiddenApps =
             if (hiddenList.isEmpty() || !preferencesRepository.isShowHiddenAppsInSearchEnabled()) emptyList()

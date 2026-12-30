@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -114,14 +115,21 @@ fun AddTargetScreen(viewModel: TriggersViewModel, draft: TriggerDraft, pickers: 
     val term = query.trim()
     val resources = LocalResources.current
 
-    val foundApps = remember(apps, term) { apps?.filter { it.label.contains(term, ignoreCase = true) } }
-    val foundShortcuts = remember(shortcuts, term) {
-        shortcuts.filter { it.label.contains(term, ignoreCase = true) || it.appLabel.contains(term, ignoreCase = true) }
-    }
-    val foundScreens = remember(screens, term, resources) {
-        if (term.length < 2) emptyList() else screens.orEmpty().filter { it.matches(term, resources.getString(it.title)) }
-            // Found by name before found by a related word
-            .sortedByDescending { resources.getString(it.title).contains(term, ignoreCase = true) }
+    // One list whatever the kind, best match first; null while nothing is typed. The sort is stable,
+    // so equally good matches stay in the order apps, settings screens, app shortcuts.
+    val found = remember(apps, shortcuts, screens, term, resources) {
+        if (term.isEmpty()) return@remember null
+        buildList {
+            apps?.forEach { app -> matchRank(term, app.label)?.let { add(it to app.toTarget()) } }
+            screens?.forEach { screen ->
+                matchRank(term, resources.getString(screen.title), screen.keywords)?.let { add(it to LaunchTarget.Settings(screen.id)) }
+            }
+            shortcuts.forEach { shortcut ->
+                val rank = matchRank(term, shortcut.label, shortcut.appLabel)
+                    ?: 4.takeIf { shortcut.appLabel.contains(term, ignoreCase = true) }
+                if (rank != null) add(rank to shortcut.toTarget())
+            }
+        }.sortedBy { it.first }.map { it.second }
     }
     val link = remember(term) { LinkParser.parse(term) as? LinkParser.Result.Link }
     val isNumber = link == null && term.count { it.isDigit() } >= 3 && term.all { it.isDigit() || it in "+ -()#*" }
@@ -167,29 +175,33 @@ fun AddTargetScreen(viewModel: TriggersViewModel, draft: TriggerDraft, pickers: 
                 )
             }
         }
-        if (foundApps == null) {
+        val allApps = apps
+        if (allApps == null) {
             item(key = "loading") { Loading() }
+        } else if (found != null) {
+            items(found, key = { it.key }) { target ->
+                PickRow(target, target.key in picked, viewModel.cornerRadius, { viewModel.pick(target) })
+            }
+            if (link == null && !isNumber && found.isEmpty()) {
+                item(key = "nothing") { NothingFound(term) }
+            }
         } else {
-            items(foundApps, key = { "app:${it.getIdentifier()}" }) { app ->
+            items(allApps, key = { "app:${it.getIdentifier()}" }) { app ->
                 val target = remember(app) { app.toTarget() }
                 PickRow(target, target.key in picked, viewModel.cornerRadius, { viewModel.pick(target) })
             }
-            items(foundScreens, key = { "screen:${it.id}" }) { screen ->
-                val target = LaunchTarget.Settings(screen.id)
-                PickRow(target, target.key in picked, viewModel.cornerRadius, { viewModel.pick(target) })
-            }
-            if (foundShortcuts.isNotEmpty()) {
+            if (shortcuts.isNotEmpty()) {
                 item(key = "shortcutsHeader") {
                     Text(
                         stringResource(R.string.add_shortcuts_header), style = BentoTypography.labelLarge,
                         color = BentoColors.TextLabel, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp)
                     )
                 }
-                items(foundShortcuts, key = { "shortcut:${it.identifier()}" }) { shortcut ->
+                items(shortcuts, key = { "shortcut:${it.identifier()}" }) { shortcut ->
                     val target = remember(shortcut) { shortcut.toTarget() }
                     PickRow(target, target.key in picked, viewModel.cornerRadius, { viewModel.pick(target) })
                 }
-            } else if (areShortcutsOff && term.isEmpty()) {
+            } else if (areShortcutsOff) {
                 item(key = "shortcutsOff") {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
                         Text(
@@ -202,16 +214,28 @@ fun AddTargetScreen(viewModel: TriggersViewModel, draft: TriggerDraft, pickers: 
                     }
                 }
             }
-            if (link == null && !isNumber && foundApps.isEmpty() && foundShortcuts.isEmpty() && foundScreens.isEmpty()) {
-                item(key = "nothing") { NothingFound(term) }
-            }
         }
     }
 }
 
-private fun SettingsScreens.Screen.matches(term: String, title: String): Boolean =
-    title.contains(term, ignoreCase = true) || keywords.split(' ').any { it.startsWith(term, ignoreCase = true) } ||
-        keywords.contains(term, ignoreCase = true) && ' ' in term
+/**
+ * How well something answers a search, 0 being best: its name starts with [term], a later word of the
+ * name does, the name has it somewhere inside, a word of [related] starts with it (a settings screen's
+ * search words, the app of a shortcut). Null if none of these.
+ */
+private fun matchRank(term: String, name: String, related: String = ""): Int? = when {
+    name.trimStart().startsWith(term, ignoreCase = true) -> 0
+    name.hasWordStartingWith(term) -> 1
+    name.contains(term, ignoreCase = true) -> 2
+    related.hasWordStartingWith(term) -> 3
+    else -> null
+}
+
+private fun String.hasWordStartingWith(term: String): Boolean {
+    var at = indexOf(term, ignoreCase = true)
+    while (at > 0 && this[at - 1].isLetterOrDigit()) at = indexOf(term, at + 1, ignoreCase = true)
+    return at >= 0
+}
 
 /** The settings screens this phone has, as a tree of categories; searching flattens it. */
 @Composable
@@ -254,9 +278,10 @@ fun SettingsScreenPicker(viewModel: TriggersViewModel, draft: TriggerDraft) {
         }
 
         if (term.isNotEmpty()) {
-            val found = all.filter {
-                it.matches(term, resources.getString(it.title)) || resources.getString(it.group.title).contains(term, ignoreCase = true)
-            }
+            val found = all.mapNotNull { screen ->
+                val related = "${screen.keywords} ${resources.getString(screen.group.title)}"
+                matchRank(term, resources.getString(screen.title), related)?.let { it to screen }
+            }.sortedBy { it.first }.map { it.second }
             found.forEach { row(it, it.group.title, 0) }
             if (found.isEmpty()) item(key = "nothing") { NothingFound(term) }
             return@PickerPage
@@ -328,6 +353,12 @@ private fun PickerPage(
     val ime = WindowInsets.ime
     val density = LocalDensity.current
     val isTyping by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+    val listState = rememberLazyListState()
+    val search = { text: String ->
+        onQuery(text)
+        // The best match is on top: don't follow the row that was there to its new place
+        listState.requestScrollToItem(0)
+    }
     Column(
         Modifier.fillMaxSize().background(BentoColors.BackgroundDark)
             .statusBarsPadding().navigationBarsPadding().pageImePadding(),
@@ -337,12 +368,13 @@ private fun PickerPage(
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back), tint = Color.White)
             }
-            if (isShort) SearchField(query, onQuery, hint, Modifier.weight(1f).padding(horizontal = 8.dp))
+            if (isShort) SearchField(query, search, hint, Modifier.weight(1f).padding(horizontal = 8.dp))
             else Text(title, style = BentoTypography.titleMedium, color = Color.White, modifier = Modifier.padding(start = 4.dp))
         }
-        if (!isShort) SearchField(query, onQuery, hint, Modifier.widthIn(max = 640.dp).padding(horizontal = 16.dp))
+        if (!isShort) SearchField(query, search, hint, Modifier.widthIn(max = 640.dp).padding(horizontal = 16.dp))
         Box(Modifier.weight(1f).widthIn(max = 640.dp)) {
             LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                 modifier = Modifier.fillMaxSize(),
                 content = content

@@ -66,6 +66,9 @@ class AppUsageRepository @Inject constructor(
     private var cachedUsageMap: Map<String, Int>? = null
     @Volatile
     private var usageMapTime: Long = 0
+    // Whether the system's data was allowed when the map was built (else it holds manual counts)
+    @Volatile
+    private var usageMapHadAccess = false
     private val usageMapMutex = Mutex()
     private val USAGE_MAP_VALIDITY_MS = 30_000L // 30 seconds
 
@@ -151,11 +154,16 @@ class AppUsageRepository @Inject constructor(
     fun peekUsageMap(): Map<String, Int>? = cachedUsageMap
 
     private fun freshUsageMap(): Map<String, Int>? =
-        cachedUsageMap?.takeIf { System.currentTimeMillis() - usageMapTime < USAGE_MAP_VALIDITY_MS }
+        cachedUsageMap?.takeIf {
+            System.currentTimeMillis() - usageMapTime < USAGE_MAP_VALIDITY_MS &&
+                // Manual counts are out of date as soon as usage access is granted
+                (usageMapHadAccess || !hasUsageStatsPermission())
+        }
 
     private suspend fun computeUsageMap(): Map<String, Int> {
         // Try to get system usage stats first
-        if (UsageStatsHelper.hasUsageStatsPermission(context)) {
+        usageMapHadAccess = hasUsageStatsPermission()
+        if (usageMapHadAccess) {
             val systemUsageStats = UsageStatsHelper.getAppUsageStats(context)
             // Convert time in foreground to a score (divide by 1000 to get seconds)
             return systemUsageStats.mapValues { (it.value / 1000).toInt() }

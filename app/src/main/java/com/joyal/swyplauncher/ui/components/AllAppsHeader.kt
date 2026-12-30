@@ -46,8 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joyal.swyplauncher.R
+import com.joyal.swyplauncher.UsageAccessPermissionDialog
 import com.joyal.swyplauncher.domain.repository.AppSortOrder
-import com.joyal.swyplauncher.ui.UsageStatsPermissionPromptDialog
 import com.joyal.swyplauncher.util.UsageStatsHelper
 
 /**
@@ -161,13 +161,14 @@ private fun SortAction(
             SortMenu(
                 current = sortOrder,
                 onSelect = { order ->
-                    if (order != sortOrder) onSortOrderChange(order)
-                    // Usage sort works on launch counts alone, but is much better with the
-                    // system's usage data: offer it, as settings does
+                    // Usage sort needs usage access: until it is granted the order stays as it
+                    // is, as in settings
                     if (order == AppSortOrder.USAGE &&
                         !UsageStatsHelper.hasUsageStatsPermission(context)
                     ) {
                         showUsagePrompt = true
+                    } else if (order != sortOrder) {
+                        onSortOrderChange(order)
                     }
                 },
                 onDismiss = { showMenu = false }
@@ -176,9 +177,11 @@ private fun SortAction(
     }
 
     if (showUsagePrompt) {
-        UsageStatsPermissionPromptDialog(
+        UsageAccessPermissionDialog(
             onDismiss = { showUsagePrompt = false },
             onGrantPermission = {
+                // Not granted yet: this only remembers the choice, for the return from settings
+                onSortOrderChange(AppSortOrder.USAGE)
                 UsageStatsHelper.openUsageAccessSettings(context)
                 showUsagePrompt = false
             }

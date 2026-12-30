@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Process
 import android.provider.Settings
+import com.joyal.swyplauncher.domain.repository.AppSortOrder
+import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import java.util.concurrent.TimeUnit
 
 object UsageStatsHelper {
@@ -23,6 +25,28 @@ object UsageStatsHelper {
         return mode == AppOpsManager.MODE_ALLOWED
     }
     
+    /**
+     * The sort order to use. "Usage" needs usage access: without it (revoked, or not granted again
+     * after a restore) the order goes back to the name, and "Usage" returns with the access. The
+     * same wait begins when the user leaves to grant it, see [PreferencesRepository.setUsageSortAwaitingAccess].
+     */
+    fun resolveSortOrder(context: Context, preferences: PreferencesRepository): AppSortOrder {
+        val order = preferences.getAppSortOrder()
+        return when {
+            order == AppSortOrder.USAGE -> {
+                if (hasUsageStatsPermission(context)) return order
+                preferences.setAppSortOrder(AppSortOrder.NAME)
+                preferences.setUsageSortAwaitingAccess()
+                AppSortOrder.NAME
+            }
+            preferences.isUsageSortAwaitingAccess() && hasUsageStatsPermission(context) -> {
+                preferences.setAppSortOrder(AppSortOrder.USAGE)
+                AppSortOrder.USAGE
+            }
+            else -> order
+        }
+    }
+
     /**
      * Open the usage access settings screen and try to highlight/scroll to this app.
      * Uses a combined approach for best compatibility across different Android versions and OEMs:

@@ -217,7 +217,17 @@ class PreferencesRepositoryImpl @Inject constructor(
     }
 
     override fun setAppSortOrder(order: com.joyal.swyplauncher.domain.repository.AppSortOrder) {
-        prefs.edit { putString(KEY_APP_SORT_ORDER, order.name) }
+        prefs.edit {
+            putString(KEY_APP_SORT_ORDER, order.name)
+            remove(KEY_USAGE_SORT_AWAITS_ACCESS)
+        }
+    }
+
+    override fun isUsageSortAwaitingAccess(): Boolean =
+        prefs.getBoolean(KEY_USAGE_SORT_AWAITS_ACCESS, false)
+
+    override fun setUsageSortAwaitingAccess() {
+        prefs.edit { putBoolean(KEY_USAGE_SORT_AWAITS_ACCESS, true) }
     }
 
     override fun hasPromptedForUsageStatsPermission(): Boolean = 
@@ -413,6 +423,7 @@ class PreferencesRepositoryImpl @Inject constructor(
         private const val KEY_SHORTCUT_SEARCH_ALIASES = "shortcut_search_aliases"
         private const val KEY_ENABLED_MODES = "enabled_modes"
         private const val KEY_APP_SORT_ORDER = "app_sort_order"
+        private const val KEY_USAGE_SORT_AWAITS_ACCESS = "usage_sort_awaits_access"
         internal const val KEY_USAGE_STATS_PERMISSION_PROMPTED = "usage_stats_permission_prompted"
         private const val KEY_BACKGROUND_BLUR_ENABLED = "background_blur_enabled"
         private const val KEY_BLUR_LEVEL = "blur_level"

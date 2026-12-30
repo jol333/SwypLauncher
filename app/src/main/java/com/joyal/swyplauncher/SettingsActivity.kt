@@ -254,6 +254,8 @@ fun SortOrderDialogContent(
     currentOrder: com.joyal.swyplauncher.domain.repository.AppSortOrder,
     onDismiss: () -> Unit,
     onSelect: (com.joyal.swyplauncher.domain.repository.AppSortOrder) -> Unit,
+    // Leaving to grant usage access, which "Usage" has to wait for
+    onUsageAccessRequested: () -> Unit,
     context: android.content.Context
 ) {
     var showPermissionDialog by remember { mutableStateOf(false) }
@@ -333,6 +335,7 @@ fun SortOrderDialogContent(
         UsageAccessPermissionDialog(
             onDismiss = { showPermissionDialog = false },
             onGrantPermission = {
+                onUsageAccessRequested()
                 com.joyal.swyplauncher.util.UsageStatsHelper.openUsageAccessSettings(context)
                 showPermissionDialog = false
                 onDismiss()

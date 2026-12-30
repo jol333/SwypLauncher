@@ -32,6 +32,7 @@ import com.joyal.swyplauncher.domain.model.CustomGesture
 import com.joyal.swyplauncher.domain.model.InkStroke
 import com.joyal.swyplauncher.domain.model.LauncherMode
 import com.joyal.swyplauncher.domain.model.MagicWord
+import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.domain.repository.CurrencyRepository
 import com.joyal.swyplauncher.domain.repository.IconPackRepository
 import com.joyal.swyplauncher.domain.repository.LaunchTargetRepository
@@ -197,6 +198,8 @@ private class StoryPreferences(real: PreferencesRepository) : PreferencesReposit
     override fun setHandwritingModelDownloaded(downloaded: Boolean) = Unit
     override fun hasPromptedForUsageStatsPermission() = true
     override fun setUsageStatsPermissionPrompted() = Unit
+    override fun setAppSortOrder(order: AppSortOrder) = Unit
+    override fun setUsageSortAwaitingAccess() = Unit
     override fun isAutoOpenSingleResultEnabled() = false
 
     // An empty sheet until there is an answer, so that the answer is all there is to look at

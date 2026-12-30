@@ -74,6 +74,11 @@ interface PreferencesRepository {
     
     fun getAppSortOrder(): AppSortOrder
     fun setAppSortOrder(order: AppSortOrder)
+
+    // "Usage" was picked without usage access: it takes over once access is there. Picking any
+    // order ends the wait. Read the order through UsageStatsHelper.resolveSortOrder.
+    fun isUsageSortAwaitingAccess(): Boolean
+    fun setUsageSortAwaitingAccess()
     
     fun hasPromptedForUsageStatsPermission(): Boolean
     fun setUsageStatsPermissionPrompted()
