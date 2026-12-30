@@ -350,6 +350,7 @@
     <string name="sort_apps_by_title">ആപ്പുകൾ ക്രമീകരിക്കുക</string>
     <string name="select_category">%1$s ലെ എല്ലാം തിരഞ്ഞെടുക്കുക</string>
     <string name="deselect_category">%1$s ലെ തിരഞ്ഞെടുപ്പ് മാറ്റുക</string>
+    <string name="rename_category">പേരുമാറ്റുക</string>
     <string name="select_apps_hint">തിരഞ്ഞെടുക്കാൻ ആപ്പുകളിൽ ടാപ്പ് ചെയ്യുക</string>
     <string name="select_all">എല്ലാം തിരഞ്ഞെടുക്കുക</string>
     <string name="deselect_all">ഒന്നും വേണ്ട</string>

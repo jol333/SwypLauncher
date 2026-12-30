@@ -349,6 +349,7 @@
     <string name="sort_apps_by_title">应用排序方式</string>
     <string name="select_category">全选 %1$s</string>
     <string name="deselect_category">取消全选 %1$s</string>
+    <string name="rename_category">重命名</string>
     <string name="select_apps_hint">点按应用以选择</string>
     <string name="select_all">全选</string>
     <string name="deselect_all">取消全选</string>

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -48,6 +50,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -66,6 +69,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,9 +86,12 @@ import com.joyal.swyplauncher.domain.repository.AppSortOrder
 import com.joyal.swyplauncher.ui.components.AppIconItem
 import com.joyal.swyplauncher.ui.components.AllAppsHeaderRow
 import com.joyal.swyplauncher.ui.components.AppSelectionState
+import com.joyal.swyplauncher.ui.components.CategoryNameField
+import com.joyal.swyplauncher.ui.components.CategoryRenameState
 import com.joyal.swyplauncher.ui.components.dragToSelect
 import com.joyal.swyplauncher.ui.components.rememberDragSelectState
 import com.joyal.swyplauncher.ui.components.LocalAppSelection
+import com.joyal.swyplauncher.ui.components.LocalCategoryRename
 import com.joyal.swyplauncher.ui.components.ShortcutIconItem
 import com.joyal.swyplauncher.ui.components.InteractiveCurrencyConverter
 import com.joyal.swyplauncher.ui.components.InteractiveTimeZoneConverter
@@ -156,6 +163,10 @@ fun AppResultGrid(
     val selection = LocalAppSelection.current
     val selectionActive = selection?.isActive == true
     val haptics = LocalHapticFeedback.current
+    // What is renamed in another grid (a page beside this one) is not this one's business
+    val categoryRename = LocalCategoryRename.current
+    val ownRename = categoryRename?.takeIf { it.grid === gridState }
+    val scrollScope = rememberCoroutineScope()
 
     // "Select all" selects from whatever this grid is showing (the full list, or search results)
     if (selection != null && isSelectionTarget) {
@@ -167,6 +178,27 @@ fun AppResultGrid(
     // Starting selection closes an open long-press menu
     if (selectionActive) {
         LaunchedEffect(Unit) { onSetSelectedIndex(-1) }
+    }
+
+    // A new name can move a category elsewhere in the list: follow it there if it left the screen
+    val renamed = ownRename?.renamed
+    if (renamed != null) {
+        LaunchedEffect(renamed, items) {
+            val (from, to) = renamed
+            fun indexOf(name: String) = items.indexOfFirst { it is AppListItem.CategoryHeader && it.category == name }
+            if (indexOf(from) >= 0) return@LaunchedEffect // The list doesn't have the new name yet
+            val index = indexOf(to)
+            // Not in this effect, which ends with the next line
+            if (index >= 0) scrollScope.launch {
+                withFrameNanos { } // Laid out with the new list
+                val layout = gridState.layoutInfo
+                val item = layout.visibleItemsInfo.find { it.index == index }
+                if (item == null || item.offset.y < 0 || item.offset.y + item.size.height > layout.viewportEndOffset) {
+                    gridState.animateScrollToItem(index, -layout.viewportSize.height / 4)
+                }
+            }
+            ownRename.renamed = null
+        }
     }
 
     // Room under the last row for the floating selection bar
@@ -205,6 +237,7 @@ fun AppResultGrid(
             contentPadding = gridPadding,
             horizontalArrangement = horizontalArrangement,
             verticalArrangement = verticalArrangement,
+            userScrollEnabled = categoryRename?.isActive != true,
             modifier = Modifier
                 .fillMaxSize()
                 .then(
@@ -255,7 +288,12 @@ fun AppResultGrid(
                         if (selectionActive) {
                             SelectableCategoryHeaderRow(item.category, afterAllApps, items, index, selection)
                         } else {
-                            CategoryHeaderRow(item.category, afterAllApps)
+                            CategoryHeaderRow(
+                                category = item.category,
+                                afterAllAppsHeader = afterAllApps,
+                                rename = ownRename,
+                                onRename = categoryRename?.let { { it.start(item.category, gridState) } }
+                            )
                         }
                     }
 
@@ -293,7 +331,8 @@ fun AppResultGrid(
                                 onClick = if (selectionActive) toggle else ({ onLaunchApp(item.appInfo) }),
                                 // A hidden app shown by search is dimmed, to tell it apart
                                 modifier = if (isHidden) Modifier.alpha(HiddenAppAlpha) else Modifier,
-                                showBadge = id == newlyInstalledAppPackage,
+                                // Not next to the selection circle: together they look like a radio button
+                                showBadge = id == newlyInstalledAppPackage && !selectionActive,
                                 // In selection mode a long-press starts drag to select there
                                 // (and toggles the app, so a hold without a drag still toggles)
                                 onLongClick = if (dragSelect != null) {
@@ -428,21 +467,35 @@ private fun Modifier.categoryHeaderPlacement(afterAllAppsHeader: Boolean) =
     }
 
 @Composable
+private fun categoryTitleStyle(color: Color): TextStyle = MaterialTheme.typography.titleSmall.copy(
+    fontSize = 15.sp,
+    fontWeight = FontWeight.SemiBold,
+    color = color
+)
+
+@Composable
 private fun CategoryTitle(category: String, color: Color, modifier: Modifier = Modifier) {
     Text(
         text = category,
-        style = MaterialTheme.typography.titleSmall,
-        fontSize = 15.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = color,
+        style = categoryTitleStyle(color),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
     )
 }
 
+/**
+ * A category header. With [onRename], tapping its name turns it into a text field where it stands,
+ * which [rename] is the state of (null while nothing in this grid was renamed).
+ */
 @Composable
-private fun CategoryHeaderRow(category: String, afterAllAppsHeader: Boolean) {
+private fun CategoryHeaderRow(
+    category: String,
+    afterAllAppsHeader: Boolean,
+    rename: CategoryRenameState?,
+    onRename: (() -> Unit)?
+) {
+    val accent = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier
             .categoryHeaderPlacement(afterAllAppsHeader)
@@ -451,7 +504,28 @@ private fun CategoryHeaderRow(category: String, afterAllAppsHeader: Boolean) {
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CategoryTitle(category, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+        if (rename?.category == category) {
+            CategoryNameField(rename, categoryTitleStyle(accent), Modifier.weight(1f))
+        } else {
+            // Only the name takes the tap (the row's full height), not the empty space after it
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .then(
+                        if (onRename == null) Modifier
+                        else Modifier.clickable(
+                            interactionSource = null,
+                            indication = null,
+                            onClickLabel = stringResource(R.string.rename_category),
+                            onClick = onRename
+                        )
+                    )
+                    .widthIn(min = 48.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                CategoryTitle(rename?.renamed?.takeIf { it.first == category }?.second ?: category, accent)
+            }
+        }
     }
 }
 

@@ -104,6 +104,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -144,8 +145,12 @@ import com.joyal.swyplauncher.ui.screens.KeyboardModeScreen
 import com.joyal.swyplauncher.ui.screens.VoiceModeScreen
 import com.joyal.swyplauncher.ui.components.AppIconPicker
 import com.joyal.swyplauncher.ui.components.AppSelectionState
+import com.joyal.swyplauncher.ui.components.CategoryRenameState
 import com.joyal.swyplauncher.ui.components.ContextMenuStage
 import com.joyal.swyplauncher.ui.components.LocalAppSelection
+import com.joyal.swyplauncher.ui.components.LocalCategoryRename
+import com.joyal.swyplauncher.ui.components.ReleaseKeyboardAfterRename
+import com.joyal.swyplauncher.ui.components.finishRenameOnTouchOutside
 import com.joyal.swyplauncher.ui.components.LocalContextMenuStage
 import com.joyal.swyplauncher.ui.components.contextMenuStage
 import com.joyal.swyplauncher.ui.components.glassBackdropSource
@@ -237,6 +242,8 @@ class AssistActivity : AppCompatActivity() {
                 val iconPicker = rememberAppIconPicker(iconPackRepository)
                 // Multi-select ("All Apps" → select), shared by every mode's grid and the action bar
                 val appSelection = remember { AppSelectionState() }
+                // Renaming a category in the list
+                val categoryRename = remember { CategoryRenameState() }
                 // The scrim and glass of the long-press menus, drawn by the screen under them
                 val menuStage = remember { ContextMenuStage() }
                 val targetLoader = remember { TargetLoader(launchTargetRepository, shortcutSearchRepository) }
@@ -277,6 +284,7 @@ class AssistActivity : AppCompatActivity() {
                     LocalTriggerEditor provides editTrigger,
                     LocalAppIconPicker provides iconPicker,
                     LocalAppSelection provides appSelection,
+                    LocalCategoryRename provides categoryRename,
                     LocalContextMenuStage provides menuStage
                 ) {
                     AssistantScreen(
@@ -443,7 +451,11 @@ fun AssistantScreen(
         val fullHeightPx = with(density) { maxHeight.toPx() }
 
         val navbarBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
-        val imeBottomPx = WindowInsets.ime.getBottom(density).toFloat()
+        // Renaming a category slides the sheet above the keyboard instead (keyboardShift below)
+        val categoryRename = LocalCategoryRename.current
+        if (categoryRename != null) ReleaseKeyboardAfterRename(categoryRename)
+        val ime = WindowInsets.ime
+        val imeBottomPx = if (categoryRename?.ownsKeyboard == true) 0f else ime.getBottom(density).toFloat()
         val bottomInsetPx = max(navbarBottomPx, imeBottomPx)
         val bottomInsetDp = with(density) { bottomInsetPx.toDp() }
 
@@ -637,7 +649,13 @@ fun AssistantScreen(
             }
         }
 
-        Box(modifier = Modifier.fillMaxSize().then(iconPickerBlurModifier).contextMenuStage(menuStage)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(iconPickerBlurModifier)
+                .contextMenuStage(menuStage)
+                .finishRenameOnTouchOutside(categoryRename)
+        ) {
             val backdropRange = (maxSheetFraction - effectiveMinSheetFraction).coerceAtLeast(0.0001f)
 
             Box(
@@ -692,7 +710,12 @@ fun AssistantScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .offset { IntOffset(0, dragOffsetY.value.roundToInt()) }
+                        .offset {
+                            val shift = if (categoryRename?.ownsKeyboard != true) 0
+                                else categoryRename.keyboardShift(ime.getBottom(this), 20.dp.toPx())
+                            IntOffset(0, dragOffsetY.value.roundToInt() - shift)
+                        }
+                        .onPlaced { categoryRename?.sheetCoordinates = it }
                         .nestedScroll(nestedScrollConnection)
                         .pointerInput(effectiveMinSheetFraction) {
                             detectVerticalDragGestures(

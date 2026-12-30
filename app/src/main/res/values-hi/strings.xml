@@ -350,6 +350,7 @@
     <string name="sort_apps_by_title">Apps का क्रम</string>
     <string name="select_category">%1$s के सभी सिलेक्ट करें</string>
     <string name="deselect_category">%1$s के सभी अनसिलेक्ट करें</string>
+    <string name="rename_category">नाम बदलें</string>
     <string name="select_apps_hint">सिलेक्ट करने के लिए Apps पर टैप करें</string>
     <string name="select_all">सभी सिलेक्ट करें</string>
     <string name="deselect_all">सभी अनसिलेक्ट करें</string>

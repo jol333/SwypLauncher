@@ -80,15 +80,24 @@ class PreferencesRepositoryImpl @Inject constructor(
         prefs.edit { putStringSet(KEY_HIDDEN_APPS, getHiddenApps() - identifiers) }
     }
 
-    override fun getAppCategoryOverrides(): Map<String, String> {
+    override fun getAppCategoryOverrides(): Map<String, String> = getStringMap(KEY_APP_CATEGORY_OVERRIDES)
+
+    override fun setAppCategoryOverrides(overrides: Map<String, String>) =
+        setStringMap(KEY_APP_CATEGORY_OVERRIDES, overrides)
+
+    override fun getCategoryNames(): Map<String, String> = getStringMap(KEY_CATEGORY_NAMES)
+
+    override fun setCategoryNames(names: Map<String, String>) = setStringMap(KEY_CATEGORY_NAMES, names)
+
+    private fun getStringMap(key: String): Map<String, String> {
         // Read on every app-list build: nothing to parse for the (usual) user without any
-        val raw = prefs.getString(KEY_APP_CATEGORY_OVERRIDES, null) ?: return emptyMap()
+        val raw = prefs.getString(key, null) ?: return emptyMap()
         return try {
             val json = JSONObject(raw)
             buildMap(json.length()) {
-                json.keys().forEach { id ->
-                    val category = json.optString(id)
-                    if (category.isNotBlank()) put(id, category)
+                json.keys().forEach { name ->
+                    val value = json.optString(name)
+                    if (value.isNotBlank()) put(name, value)
                 }
             }
         } catch (e: Exception) {
@@ -96,10 +105,9 @@ class PreferencesRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun setAppCategoryOverrides(overrides: Map<String, String>) {
+    private fun setStringMap(key: String, map: Map<String, String>) {
         prefs.edit {
-            if (overrides.isEmpty()) remove(KEY_APP_CATEGORY_OVERRIDES)
-            else putString(KEY_APP_CATEGORY_OVERRIDES, JSONObject(overrides).toString())
+            if (map.isEmpty()) remove(key) else putString(key, JSONObject(map).toString())
         }
     }
 
@@ -444,5 +452,6 @@ class PreferencesRepositoryImpl @Inject constructor(
         private const val KEY_CORNER_RADIUS_BEFORE_ICON_PACK = "corner_radius_before_icon_pack"
         private const val KEY_APP_ICON_CHOICES = "app_icon_choices"
         private const val KEY_APP_CATEGORY_OVERRIDES = "app_category_overrides"
+        private const val KEY_CATEGORY_NAMES = "category_names"
     }
 }

@@ -74,6 +74,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+// Part of the gap above the apps is inside the grid, which cuts off what is drawn outside it: the
+// selection circles stand out above the first row's icons
+private val GridTopPadding = 8.dp
+
 @Composable
 fun IndexModeScreen(
     onDismiss: () -> Unit,
@@ -287,7 +291,7 @@ fun IndexModeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(24.dp - GridTopPadding))
 
                     // Apps list section with animation.
                     // Show all apps when in grid view, filtered apps when expanded.
@@ -411,7 +415,7 @@ private fun IndexCollapsedAppsArea(
                     onLaunchApp = onLaunchApp,
                     onHideApp = onHideApp,
                     onAddShortcut = onAddShortcut,
-                    contentPadding = PaddingValues(bottom = 100.dp),
+                    contentPadding = PaddingValues(top = GridTopPadding, bottom = 100.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     centerItems = true,
                     sortOrder = sortOrder,
@@ -515,7 +519,7 @@ private fun IndexLetterPager(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(24.dp - GridTopPadding))
 
         HorizontalPager(
             state = pagerState,
@@ -553,7 +557,7 @@ private fun IndexLetterPager(
                     if (wasLastForLetter) onCollapse()
                 },
                 onAddShortcut = onAddShortcut,
-                contentPadding = PaddingValues(bottom = 100.dp),
+                contentPadding = PaddingValues(top = GridTopPadding, bottom = 100.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 centerItems = true,
                 // Neighbouring letters are composed too; "Select all" follows the one in view

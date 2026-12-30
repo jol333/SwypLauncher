@@ -354,6 +354,7 @@
     <string name="sort_apps_by_title">Ordenar apps por</string>
     <string name="select_category">Selecionar tudo em %1$s</string>
     <string name="deselect_category">Desmarcar tudo em %1$s</string>
+    <string name="rename_category">Renomear</string>
     <string name="select_apps_hint">Toque nos apps para selecioná-los</string>
     <string name="select_all">Selecionar tudo</string>
     <string name="deselect_all">Desmarcar tudo</string>

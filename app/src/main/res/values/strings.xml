@@ -349,6 +349,7 @@
     <string name="sort_apps_by_title">Sort apps by</string>
     <string name="select_category">Select all in %1$s</string>
     <string name="deselect_category">Deselect all in %1$s</string>
+    <string name="rename_category">Rename</string>
     <string name="select_apps_hint">Tap apps to select them</string>
     <string name="select_all">Select all</string>
     <string name="deselect_all">Deselect all</string>

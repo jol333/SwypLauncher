@@ -230,10 +230,12 @@ class LauncherViewModel @Inject constructor(
         usageMapOverride: Map<String, Int>? = null
     ): AppLoadResult {
         val hiddenApps = preferencesRepository.getHiddenApps()
-        // Categories the user assigned replace the apps' own; nothing to do (no copies) without any
+        // Categories the user assigned or renamed replace the apps' own; nothing to do (no copies)
+        // without any
         val categoryOverrides = preferencesRepository.getAppCategoryOverrides()
-        val categorizedApps = if (categoryOverrides.isEmpty()) allApps else allApps.map { app ->
-            val category = categoryOverrides[app.getIdentifier()]
+        val categoryNames = preferencesRepository.getCategoryNames()
+        val categorizedApps = if (categoryOverrides.isEmpty() && categoryNames.isEmpty()) allApps else allApps.map { app ->
+            val category = categoryOverrides[app.getIdentifier()] ?: categoryNames[app.category]
             if (category == null || category == app.category) app else app.copy(category = category)
         }
         val (hiddenList, filteredApps) = categorizedApps.partition { it.getIdentifier() in hiddenApps }
@@ -1059,8 +1061,7 @@ class LauncherViewModel @Inject constructor(
             targets.forEach { after.remove(it) }
         } else {
             // An app moved to its own category needs no override (and then shows no "reset")
-            val ownCategories = appRepository.getCachedInstalledApps()
-                .associateBy({ it.getIdentifier() }, { it.category })
+            val ownCategories = ownCategories(preferencesRepository.getCategoryNames())
             targets.forEach { id ->
                 if (ownCategories[id] == category) after.remove(id) else after[id] = category
             }
@@ -1079,11 +1080,54 @@ class LauncherViewModel @Inject constructor(
         }
     }
 
-    /** [raw] trimmed with inner runs of spaces collapsed, in an existing category's spelling. */
-    private fun normalizeCategoryName(raw: String): String? {
+    /** The category each installed app is in without an override, under the name it goes by in [names]. */
+    private fun ownCategories(names: Map<String, String>): Map<String, String> =
+        appRepository.getCachedInstalledApps()
+            .associateBy({ it.getIdentifier() }, { names[it.category] ?: it.category })
+
+    /** A renamed category's new [name]; [merge] is there if it now shares it with one that had it before. */
+    class CategoryRenameResult(val name: String, val merge: BulkActionResult?)
+
+    /**
+     * Gives [category] a new name. Taking the name of another category merges the two. Null when
+     * [newName] is blank or changes nothing.
+     */
+    fun renameCategory(category: String, newName: String): CategoryRenameResult? {
+        val name = normalizeCategoryName(newName, renaming = category) ?: return null
+        if (name == category) return null
+        val merges = name in categoryNames()
+        val appCount = _uiState.value.apps.count { it.category == category }
+
+        val overridesBefore = preferencesRepository.getAppCategoryOverrides()
+        val namesBefore = preferencesRepository.getCategoryNames()
+        val names = (appRepository.getCachedInstalledApps().map { it.category } + namesBefore.keys)
+            .associateWith { own -> (namesBefore[own] ?: own).let { if (it == category) name else it } }
+            .filter { (own, shown) -> own != shown }
+        val ownCategories = ownCategories(names)
+        val overrides = overridesBefore
+            .mapValues { (_, assigned) -> if (assigned == category) name else assigned }
+            .filter { (id, assigned) -> ownCategories[id] != assigned }
+        preferencesRepository.setCategoryNames(names)
+        preferencesRepository.setAppCategoryOverrides(overrides)
+        loadApps()
+
+        if (!merges) return CategoryRenameResult(name, merge = null)
+        val message = quantityString(R.plurals.bulk_moved_to_category, appCount, name)
+        return CategoryRenameResult(name, BulkActionResult(message) {
+            preferencesRepository.setCategoryNames(namesBefore)
+            preferencesRepository.setAppCategoryOverrides(overridesBefore)
+            loadApps()
+        })
+    }
+
+    /**
+     * [raw] trimmed with inner runs of spaces collapsed, in an existing category's spelling (but
+     * the one being renamed, [renaming], may just change its own).
+     */
+    private fun normalizeCategoryName(raw: String, renaming: String? = null): String? {
         val cleaned = raw.trim().replace(Regex("\\s+"), " ").take(MAX_CATEGORY_NAME_LENGTH).trim()
         if (cleaned.isEmpty()) return null
-        return categoryNames().firstOrNull { it.equals(cleaned, ignoreCase = true) } ?: cleaned
+        return categoryNames().firstOrNull { it != renaming && it.equals(cleaned, ignoreCase = true) } ?: cleaned
     }
 
     /** Loads the currently-hidden apps into state so they can be un-hidden. */

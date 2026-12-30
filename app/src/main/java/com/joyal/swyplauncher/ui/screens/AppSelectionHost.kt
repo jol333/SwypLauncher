@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,7 @@ import com.joyal.swyplauncher.ui.components.AppSelectionBar
 import com.joyal.swyplauncher.ui.components.AppSelectionState
 import com.joyal.swyplauncher.ui.components.BulkActionUndoPill
 import com.joyal.swyplauncher.ui.components.GlassBackdrop
+import com.joyal.swyplauncher.ui.components.LocalCategoryRename
 import com.joyal.swyplauncher.ui.components.MoveToCategoryDialog
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import kotlinx.coroutines.Dispatchers
@@ -35,8 +37,9 @@ private const val UNDO_VISIBLE_MS = 5_000L
 
 /**
  * Everything multi-select puts on top of the sheet: the action bar while selecting, the Undo pill
- * after an action, and the category dialog. Kept apart from AssistantScreen so the
- * selection's state (count, sort order, hidden apps) is read here and never recomposes the sheet.
+ * after an action (or after a rename merged two categories), and the category dialog. Kept apart
+ * from AssistantScreen so the selection's state (count, sort order, hidden apps) is read here and
+ * never recomposes the sheet.
  *
  * Selection ends when the mode changes (the actions differ per mode) and after every action.
  */
@@ -100,6 +103,19 @@ fun AppSelectionHost(
     // A new selection retires the last action's Undo (it must not come back when that ends)
     LaunchedEffect(selection.isActive) {
         if (selection.isActive) undoVisible = false
+    }
+
+    // A category renamed in the list (see CategoryRenameState). Only taking another category's name
+    // needs an Undo, since the two can't be told apart again; a new name can simply be changed back
+    LocalCategoryRename.current?.let { rename ->
+        SideEffect {
+            rename.onRename = { category, name ->
+                launcherViewModel.renameCategory(category, name)?.let { result ->
+                    result.merge?.let { undo = it }
+                    result.name
+                }
+            }
+        }
     }
 
     fun finish(result: LauncherViewModel.BulkActionResult?) {

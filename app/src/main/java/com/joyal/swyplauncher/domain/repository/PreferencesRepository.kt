@@ -28,6 +28,11 @@ interface PreferencesRepository {
     fun getAppCategoryOverrides(): Map<String, String>
     fun setAppCategoryOverrides(overrides: Map<String, String>)
 
+    // New names for the apps' own categories (own name -> name shown). Kept apart from the above so
+    // that apps installed later come under the new name too. Set by renaming a category in the list.
+    fun getCategoryNames(): Map<String, String>
+    fun setCategoryNames(names: Map<String, String>)
+
     fun getGridSize(): Int
     fun setGridSize(size: Int)
     

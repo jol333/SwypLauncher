@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.LauncherMode
+import com.joyal.swyplauncher.ui.components.LocalCategoryRename
 import com.joyal.swyplauncher.ui.viewmodel.KeyboardViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
 import com.joyal.swyplauncher.ui.welcome.LocalSheetDemo
@@ -94,9 +95,10 @@ fun KeyboardModeScreen(
         launcherState.keyboard, isSearching = searchQuery.isNotEmpty(), launcherViewModel, onDismiss, searchQuery
     )
 
-    // Dismiss keyboard when user starts scrolling
+    // Dismiss keyboard when user starts scrolling (not when the list scrolls to a category being renamed)
+    val categoryRename = LocalCategoryRename.current
     LaunchedEffect(gridState.isScrollInProgress) {
-        if (gridState.isScrollInProgress) {
+        if (gridState.isScrollInProgress && categoryRename?.isActive != true) {
             keyboardController?.hide()
         }
     }

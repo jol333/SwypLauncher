@@ -350,6 +350,7 @@
     <string name="sort_apps_by_title">Apps sortieren nach</string>
     <string name="select_category">Alle in %1$s auswählen</string>
     <string name="deselect_category">Auswahl in %1$s aufheben</string>
+    <string name="rename_category">Umbenennen</string>
     <string name="select_apps_hint">Tippe auf Apps, um sie auszuwählen</string>
     <string name="select_all">Alle auswählen</string>
     <string name="deselect_all">Keine auswählen</string>
