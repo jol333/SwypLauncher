@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.net.toUri
@@ -41,6 +42,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.LaunchTarget
 import com.joyal.swyplauncher.ui.components.SwipeDismissContainer
+import com.joyal.swyplauncher.ui.components.swipeDownToDismiss
 import com.joyal.swyplauncher.ui.targets.LocalSheetPresence
 import com.joyal.swyplauncher.ui.targets.SheetPresence
 import com.joyal.swyplauncher.ui.theme.BentoColors
@@ -171,6 +173,7 @@ private fun EditorPages(
 
     val page by viewModel.page.collectAsState()
     var askToDiscard by rememberSaveable { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
 
     fun leave() {
         if (viewModel.hasChanges()) askToDiscard = true else viewModel.closeEditor()
@@ -192,7 +195,17 @@ private fun EditorPages(
         AnimatedContent(
             targetState = page,
             // The window is see-through, and both pages are for a moment
-            modifier = Modifier.background(BentoColors.BackgroundDark),
+            modifier = Modifier
+                .swipeDownToDismiss(
+                    enabled = page == EditorPage.EDITOR && current != null,
+                    onDismissRequest = {
+                        // Not lost with a swipe: asks first, as the close button does
+                        if (viewModel.hasChanges()) askToDiscard = true else keyboard?.hide()
+                        !askToDiscard
+                    },
+                    onDismiss = viewModel::closeEditor
+                )
+                .background(BentoColors.BackgroundDark),
             transitionSpec = {
                 val forward = targetState > initialState
                 (slideInVertically(tween(300)) { if (forward) it / 8 else 0 } + fadeIn(tween(220)))

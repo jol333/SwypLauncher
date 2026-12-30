@@ -96,7 +96,7 @@ private fun IconPackOrchestrator(
     }
 
     SwipeDismissContainer(
-        onDismiss = { if (isFinishing) onBack() else isFinishing = true },
+        onDismiss = onBack,
         manualDismissTrigger = isFinishing
     ) {
         IconPackScreen(
