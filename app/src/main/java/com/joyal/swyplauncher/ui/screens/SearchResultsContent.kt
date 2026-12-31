@@ -63,6 +63,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -582,7 +583,7 @@ private fun SelectableCategoryHeaderRow(
 
 /** The space a converter has in place of the results: centered in it, scrolling when it has to. */
 @Composable
-private fun ConverterPanel(modifier: Modifier, converter: @Composable () -> Unit) {
+private fun ConverterPanel(modifier: Modifier, onHeight: (Int) -> Unit, converter: @Composable () -> Unit) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -590,7 +591,7 @@ private fun ConverterPanel(modifier: Modifier, converter: @Composable () -> Unit
             .imePadding(),
         contentAlignment = Alignment.Center
     ) {
-        converter()
+        Box(Modifier.onSizeChanged { onHeight(it.height) }) { converter() }
     }
 }
 
@@ -712,6 +713,7 @@ private fun SearchActionButton(
  * @param appsToShow apps to render alongside the suggested ones (all apps when not searching)
  * @param loadAllAppsOnOpen user preference; when false the full list is deferred on open
  * @param allAppsRevealed whether the user has already revealed the full list this session
+ * @param onAnswerHeight gets the height a calculation or conversion needs to be seen in full
  */
 @Composable
 fun SearchModeResults(
@@ -726,7 +728,8 @@ fun SearchModeResults(
     appsToShow: List<AppInfo> = launcherState.results(mode).filteredApps,
     onAddGesture: ((String) -> Unit)? = null,
     loadAllAppsOnOpen: Boolean = true,
-    allAppsRevealed: Boolean = true
+    allAppsRevealed: Boolean = true,
+    onAnswerHeight: (Int) -> Unit = {}
 ) {
     val gridSize by launcherViewModel.gridSize.collectAsState()
     val cornerRadius by launcherViewModel.cornerRadius.collectAsState()
@@ -756,10 +759,11 @@ fun SearchModeResults(
             inputText = CalculatorUtil.normalizeForDisplay(query),
             resultText = "= ${results.calculator}",
             clipboardValue = results.calculator,
-            modifier = modifier
+            modifier = modifier,
+            onHeight = onAnswerHeight
         )
 
-        results.currency != null -> ConverterPanel(modifier) {
+        results.currency != null -> ConverterPanel(modifier, onAnswerHeight) {
             InteractiveCurrencyConverter(
                 state = results.currency,
                 onConvert = { amount, from, to, isSourceChanged ->
@@ -768,7 +772,7 @@ fun SearchModeResults(
             )
         }
 
-        results.unit != null -> ConverterPanel(modifier) {
+        results.unit != null -> ConverterPanel(modifier, onAnswerHeight) {
             InteractiveUnitConverter(
                 state = results.unit,
                 onConvert = { amount, from, to, isSourceChanged ->
@@ -777,7 +781,7 @@ fun SearchModeResults(
             )
         }
 
-        results.timeZone != null -> ConverterPanel(modifier) {
+        results.timeZone != null -> ConverterPanel(modifier, onAnswerHeight) {
             InteractiveTimeZoneConverter(
                 state = results.timeZone,
                 onEditTime = { zoneId, hour, minute, pref ->

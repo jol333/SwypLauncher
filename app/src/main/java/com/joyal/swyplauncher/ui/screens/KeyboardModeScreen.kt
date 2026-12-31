@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.LauncherMode
+import com.joyal.swyplauncher.ui.components.AnswerRoom
 import com.joyal.swyplauncher.ui.components.LocalCategoryRename
 import com.joyal.swyplauncher.ui.viewmodel.KeyboardViewModel
 import com.joyal.swyplauncher.ui.viewmodel.LauncherViewModel
@@ -53,6 +56,7 @@ fun KeyboardModeScreen(
     isActive: Boolean = true,
     isInitialMode: Boolean = false,
     isBlurEnabled: Boolean = false,
+    answerRoom: AnswerRoom? = null,
     onAddShortcut: ((String) -> Unit)? = null
 ) {
     val launcherState by launcherViewModel.uiState.collectAsState()
@@ -88,6 +92,12 @@ fun KeyboardModeScreen(
         } else {
             launcherViewModel.resetFilter(LauncherMode.KEYBOARD)
         }
+    }
+
+    // Kept until the search is cleared, so that the sheet doesn't go up and down while typing
+    if (answerRoom != null) {
+        LaunchedEffect(searchQuery.isEmpty()) { if (searchQuery.isEmpty()) answerRoom.clear() }
+        DisposableEffect(answerRoom) { onDispose { answerRoom.clear() } }
     }
 
     ScrollToTopWhenCleared(isSearching = searchQuery.isNotEmpty(), gridState = gridState)
@@ -166,7 +176,9 @@ fun KeyboardModeScreen(
         // App results - show smart 4 apps initially, all on scroll
         Crossfade(
             targetState = launcherState.isLoading,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .onGloballyPositioned { answerRoom?.onResultsPlaced(it) }
         ) { loading ->
             if (loading) {
                 Box(
@@ -186,7 +198,8 @@ fun KeyboardModeScreen(
                     onDismiss = onDismiss,
                     appsToShow = if (searchQuery.isEmpty()) launcherState.apps else launcherState.keyboard.filteredApps,
                     loadAllAppsOnOpen = loadAllAppsOnOpen,
-                    allAppsRevealed = allAppsRevealed
+                    allAppsRevealed = allAppsRevealed,
+                    onAnswerHeight = { answerRoom?.onAnswerMeasured(it) }
                 )
             }
         }

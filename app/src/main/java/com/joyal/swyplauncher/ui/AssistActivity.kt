@@ -135,6 +135,7 @@ import com.joyal.swyplauncher.domain.repository.IconPackRepository
 import com.joyal.swyplauncher.domain.repository.LaunchTargetRepository
 import com.joyal.swyplauncher.domain.repository.PreferencesRepository
 import com.joyal.swyplauncher.domain.repository.ShortcutSearchRepository
+import com.joyal.swyplauncher.ui.components.AnswerRoom
 import com.joyal.swyplauncher.ui.components.UsageAccessDialog
 import com.joyal.swyplauncher.ui.screens.AppSelectionHost
 import com.joyal.swyplauncher.ui.screens.HandwritingModeScreen
@@ -461,14 +462,17 @@ fun AssistantScreen(
 
         val cornerRadiusPx = with(density) { cornerRadius.toPx() }
 
-        val keyboardMinVisibleContentPx = with(density) { 256.dp.toPx() }
+        // More when there is an answer to show: it has to clear the keyboard
+        val answerRoom = remember { AnswerRoom() }
+        val keyboardMinVisibleContentPx =
+            max(with(density) { 256.dp.toPx() } + cornerRadiusPx, answerRoom.height.toFloat())
 
         val navbarTargetFraction = if (fullHeightPx > 0f) {
             minSheetFraction + navbarBottomPx / fullHeightPx
         } else minSheetFraction
 
         val imeTargetFraction = if (fullHeightPx > 0f && imeBottomPx > 0f) {
-            (keyboardMinVisibleContentPx + imeBottomPx + cornerRadiusPx) / fullHeightPx
+            (keyboardMinVisibleContentPx + imeBottomPx) / fullHeightPx
         } else 0f
 
         val effectiveMinSheetFraction = maxOf(navbarTargetFraction, imeTargetFraction)
@@ -715,7 +719,10 @@ fun AssistantScreen(
                                 else categoryRename.keyboardShift(ime.getBottom(this), 20.dp.toPx())
                             IntOffset(0, dragOffsetY.value.roundToInt() - shift)
                         }
-                        .onPlaced { categoryRename?.sheetCoordinates = it }
+                        .onPlaced {
+                            categoryRename?.sheetCoordinates = it
+                            answerRoom.sheetCoordinates = it
+                        }
                         .nestedScroll(nestedScrollConnection)
                         .pointerInput(effectiveMinSheetFraction) {
                             detectVerticalDragGestures(
@@ -878,6 +885,7 @@ fun AssistantScreen(
                                         isActive = page == pagerState.currentPage,
                                         isInitialMode = mode == initialMode,
                                         isBlurEnabled = blurEnabled,
+                                        answerRoom = answerRoom,
                                         onAddShortcut = { onMagicWord(setOf(it)) }
                                     )
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,7 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -51,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
@@ -85,6 +87,8 @@ import kotlin.math.sin
 
 private const val UNDO_VISIBLE_MS = 5_000L
 private val CardShape = RoundedCornerShape(24.dp)
+private val ListPadding = 16.dp
+private val CardSpacing = 12.dp
 
 @Composable
 fun TriggerListScreen(viewModel: TriggersViewModel, kind: TriggerKind, pickers: SystemPickers, onBack: () -> Unit) {
@@ -149,20 +153,25 @@ internal fun TriggerList(
                 style = BentoTypography.titleLarge, color = Color.White, modifier = Modifier.padding(start = 4.dp)
             )
         }
-        Box(Modifier.weight(1f)) {
+        BoxWithConstraints(Modifier.weight(1f)) {
+            // As many as GridCells.Adaptive has, but known here: a card is as tall as its row
+            val minCardWidth = if (isWord) 300.dp else 156.dp
+            val columns = ((maxWidth - ListPadding * 2 + CardSpacing) / (minCardWidth + CardSpacing)).toInt().coerceAtLeast(1)
             if (triggers.isEmpty()) {
                 EmptyList(isWord, cornerRadius, onStarter)
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(if (isWord) 300.dp else 156.dp),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    columns = GridCells.Fixed(columns),
+                    contentPadding = PaddingValues(start = ListPadding, end = ListPadding, top = 8.dp, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(CardSpacing),
+                    verticalArrangement = Arrangement.spacedBy(CardSpacing),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(triggers, key = { it.id }) { trigger ->
+                    itemsIndexed(triggers, key = { _, trigger -> trigger.id }) { index, trigger ->
+                        val rowStart = index - index % columns
+                        val row = triggers.subList(rowStart, minOf(rowStart + columns, triggers.size))
                         TriggerCard(
-                            trigger, problems, { onEdit(trigger) }, { onDelete(trigger) }, Modifier.animateItem()
+                            trigger, row, problems, { onEdit(trigger) }, { onDelete(trigger) }, Modifier.animateItem()
                         )
                     }
                 }
@@ -188,9 +197,11 @@ internal fun TriggerList(
     }
 }
 
+/** One card of the list, as tall as the tallest in its [row]. */
 @Composable
 private fun TriggerCard(
     trigger: Trigger,
+    row: List<Trigger>,
     problems: Map<String, TargetProblem>,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -198,8 +209,7 @@ private fun TriggerCard(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val broken = trigger.targets.count { it.key in problems }
-    val summary =
-        if (broken > 0) pluralStringResource(R.plurals.items_need_a_fix, broken, broken) else targetsSummary(trigger.targets)
+    val summary = cardSummary(trigger, problems)
     val isWord = trigger.strokes.isEmpty()
     val name = if (isWord) trigger.word else stringResource(R.string.gesture_drawing)
     val description = stringResource(R.string.trigger_shows, name, summary)
@@ -237,13 +247,11 @@ private fun TriggerCard(
             ) {
                 MiniTargets(trigger.targets, problems, max = if (isWord) 6 else 4)
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    summary,
-                    style = BentoTypography.bodyMedium,
-                    color = if (broken > 0) BentoColors.Attention else BentoColors.TextLabel,
-                    maxLines = if (isWord) 1 else 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Box {
+                    // The cards beside it differ only in this text: theirs, unseen, makes it as tall
+                    row.forEach { if (it.id != trigger.id) SummaryText(cardSummary(it, problems), isWord, Modifier.alpha(0f)) }
+                    SummaryText(summary, isWord, color = if (broken > 0) BentoColors.Attention else BentoColors.TextLabel)
+                }
             }
         }
         if (showMenu) {
@@ -258,6 +266,20 @@ private fun TriggerCard(
             )
         }
     }
+}
+
+@Composable
+private fun cardSummary(trigger: Trigger, problems: Map<String, TargetProblem>): String {
+    val broken = trigger.targets.count { it.key in problems }
+    return if (broken > 0) pluralStringResource(R.plurals.items_need_a_fix, broken, broken) else targetsSummary(trigger.targets)
+}
+
+@Composable
+private fun SummaryText(text: String, isWord: Boolean, modifier: Modifier = Modifier, color: Color = BentoColors.TextLabel) {
+    Text(
+        text, style = BentoTypography.bodyMedium, color = color, maxLines = if (isWord) 1 else 2,
+        overflow = TextOverflow.Ellipsis, modifier = modifier
+    )
 }
 
 @Composable
