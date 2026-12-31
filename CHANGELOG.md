@@ -2,6 +2,14 @@
 
 All notable changes to Swyp Launcher will be documented in this file.
 
+## [1.9.1] - 2026-12-31
+
+### Fixed
+- The keyboard no longer covers part of a calculation's or conversion's result: the sheet moves up just enough to show it
+- Cards side by side in the gesture list now have the same height
+
+---
+
 ## [1.9.0] - 2026-12-31
 
 ### Added

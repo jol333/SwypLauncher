@@ -160,6 +160,8 @@ class TriggersViewModel @Inject constructor(
                 is TriggerEditorRequest.Edit -> _triggers.value.find { it.ref == request.ref }?.let(::edit)
                 null -> Unit
             }
+        } else {
+            _issue.value = _draft.value?.let(::findTakenShape)?.let { SaveIssue.ShapeTaken(it.toTrigger()) }
         }
         if (_draft.value != null && _page.value != EditorPage.EDITOR) loadSettingsScreens()
     }
@@ -361,8 +363,11 @@ class TriggersViewModel @Inject constructor(
     }
 
     private inline fun updateDraft(change: (TriggerDraft) -> TriggerDraft) {
-        _draft.value?.let { setDraft(change(it)) }
-        _issue.value = null
+        val before = _draft.value
+        val after = before?.let(change)
+        if (after != null) setDraft(after)
+        // A shape too close to another stays so until it is drawn again
+        if (_issue.value !is SaveIssue.ShapeTaken || after?.shape != before?.shape) _issue.value = null
     }
 
     fun setWord(word: String) = updateDraft { it.copy(word = word.take(MAX_WORD_LENGTH)) }
@@ -593,16 +598,18 @@ class TriggersViewModel @Inject constructor(
     fun save(onTaken: OnTaken = OnTaken.ASK): Boolean {
         tidyNames()
         val draft = _draft.value ?: return false
+        val taken = findTakenShape(draft)
         val issue = when {
             draft.kind == TriggerKind.WORD && draft.word.isBlank() -> SaveIssue.NoWord
             // One that is already saved may stay as short as it is
             draft.kind == TriggerKind.WORD && draft.word.trim().length < MIN_WORD_LENGTH &&
                 draft.word.trim() != (draft.original as? TriggerRef.Word)?.word -> SaveIssue.WordTooShort
             draft.kind == TriggerKind.GESTURE && draft.shape == null -> SaveIssue.NoShape
+            taken != null && onTaken == OnTaken.ASK -> SaveIssue.ShapeTaken(taken.toTrigger())
             draft.targets.isEmpty() -> SaveIssue.NoTargets
             // On the main thread, like every other change to the lists: none can get in between
             draft.kind == TriggerKind.WORD -> saveWord(draft, onTaken)
-            else -> saveGesture(draft, onTaken)
+            else -> saveGesture(draft, taken)
         }
         _issue.value = issue
         if (issue != null) return false
@@ -634,14 +641,20 @@ class TriggersViewModel @Inject constructor(
         return null
     }
 
-    private fun saveGesture(draft: TriggerDraft, onTaken: OnTaken): SaveIssue? {
+    /** The other gesture that the draft's shape is too close to. */
+    private fun findTakenShape(draft: TriggerDraft): CustomGesture? {
+        val shape = draft.shape ?: return null
+        val originalId = (draft.original as? TriggerRef.Gesture)?.id
+        // An unchanged shape isn't checked again: older versions let close ones be saved
+        val isNewShape = preferences.getCustomGestures().find { it.id == originalId }?.template != shape.template
+        return if (isNewShape) findSameShape(shape.template) else null
+    }
+
+    /** With an [existing] gesture of the same shape, what the draft shows is added to that one. */
+    private fun saveGesture(draft: TriggerDraft, existing: CustomGesture?): SaveIssue? {
         val shape = draft.shape ?: return SaveIssue.NoShape
         val gestures = preferences.getCustomGestures()
         val originalId = (draft.original as? TriggerRef.Gesture)?.id
-        // An unchanged shape isn't checked again: older versions let close ones be saved
-        val isNewShape = gestures.find { it.id == originalId }?.template != shape.template
-        val existing = if (isNewShape) findSameShape(shape.template) else null
-        if (existing != null && onTaken == OnTaken.ASK) return SaveIssue.ShapeTaken(existing.toTrigger())
         val result = when {
             existing != null -> gestures.filter { it.id != originalId }.map {
                 if (it.id == existing.id) it.copy(targets = merge(it.targets, draft.targets)) else it

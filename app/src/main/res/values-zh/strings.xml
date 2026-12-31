@@ -418,7 +418,7 @@
     <string name="add_what_it_shows">添加要显示的内容</string>
     <string name="add_what_it_shows_hint">应用、设置、链接、联系人或文件</string>
     <string name="gesture_canvas_description">绘制区域。一笔画出一个形状，中途不要抬起手指。</string>
-    <string name="shape_taken_title">与你已有的手势太像</string>
+    <string name="shape_taken_title">与你已添加的手势太像</string>
     <string name="word_taken_title">“%s”已存在</string>
     <string name="it_shows">它会显示%s。</string>
     <string name="discard_title">要舍弃更改吗？</string>

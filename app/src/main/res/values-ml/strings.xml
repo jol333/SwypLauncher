@@ -425,7 +425,7 @@
     <string name="add_what_it_shows">കാണിക്കേണ്ടത് ചേർക്കുക</string>
     <string name="add_what_it_shows_hint">ആപ്പുകൾ, ക്രമീകരണങ്ങൾ, ലിങ്കുകൾ, ആളുകൾ, ഫയലുകൾ</string>
     <string name="gesture_canvas_description">വരയ്ക്കാനുള്ള ഇടം. വിരൽ ഉയർത്താതെ ഒരു രൂപം വരയ്ക്കുക.</string>
-    <string name="shape_taken_title">ഇത് നിലവിലുള്ള ഒരു ജെസ്ചർ പോലെയുണ്ട്</string>
+    <string name="shape_taken_title">ഇത് നിങ്ങൾ ഇതിനകം ചേർത്ത ഒരു ജെസ്ചർ പോലെയുണ്ട്</string>
     <string name="word_taken_title">“%s” നിലവിലുണ്ട്</string>
     <string name="it_shows">ഇത് കാണിക്കുന്നത്: %s.</string>
     <string name="discard_title">മാറ്റങ്ങൾ ഉപേക്ഷിക്കണോ?</string>

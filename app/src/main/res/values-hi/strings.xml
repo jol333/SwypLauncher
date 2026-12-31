@@ -425,7 +425,7 @@
     <string name="add_what_it_shows">जो दिखाना है, उसे जोड़ें</string>
     <string name="add_what_it_shows_hint">Apps, सेटिंग, लिंक, लोग या फ़ाइलें</string>
     <string name="gesture_canvas_description">ड्रॉ करने की जगह। उंगली उठाए बिना एक आकृति ड्रॉ करें।</string>
-    <string name="shape_taken_title">यह आपके किसी मौजूदा जेस्चर जैसा है</string>
+    <string name="shape_taken_title">यह आपके पहले से जोड़े गए किसी जेस्चर जैसा है</string>
     <string name="word_taken_title">“%s” पहले से मौजूद है</string>
     <string name="it_shows">इससे दिखता है: %s।</string>
     <string name="discard_title">बदलाव छोड़ दें?</string>

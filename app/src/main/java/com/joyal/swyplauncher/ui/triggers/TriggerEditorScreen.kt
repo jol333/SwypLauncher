@@ -2,7 +2,10 @@ package com.joyal.swyplauncher.ui.triggers
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
@@ -30,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -51,8 +55,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,14 +74,20 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -87,14 +100,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.joyal.swyplauncher.R
 import com.joyal.swyplauncher.domain.model.InkPoint
 import com.joyal.swyplauncher.domain.model.InkStroke
 import com.joyal.swyplauncher.domain.model.LaunchTarget
+import com.joyal.swyplauncher.domain.model.NormalizedPoint
 import com.joyal.swyplauncher.domain.model.TargetProblem
 import com.joyal.swyplauncher.ui.targets.PrimaryButton
 import com.joyal.swyplauncher.ui.targets.TargetIcon
@@ -186,15 +203,20 @@ internal fun TriggerEditor(
     val isShort = isShortWindow()
     val gridState = rememberLazyGridState()
     val heroState = rememberScrollState()
+    val shrink = remember { CanvasShrink() }
+    // Rejected: a short shake, on the part that needs changing
+    val shake = remember { Animatable(0f) }
+    val isShrinking by remember { derivedStateOf { shrink.progress < 1f } }
     val scope = rememberCoroutineScope()
     fun save() {
         onSave(OnTaken.ASK)
+        scope.launch { shake.shake() }
         // What is missing is said at the top, next to where it goes
         scope.launch { heroState.animateScrollTo(0) }
         scope.launch { gridState.animateScrollToItem(0) }
     }
     val hero: @Composable () -> Unit = {
-        TriggerHero(kind, draft, issue, onWord, onStroke, onRedraw, onSave)
+        TriggerHero(kind, draft, issue, shrink, { shake.value }, onWord, onStroke, onRedraw, onSave)
     }
 
     Column(
@@ -247,13 +269,16 @@ internal fun TriggerEditor(
                             }
                         }
                     }
+                    // Each cell sliding on its own would trail behind the shrinking canvas
+                    fun LazyGridItemScope.cellMotion() =
+                        if (isShrinking) Modifier.animateItem(placementSpec = null) else Modifier.animateItem()
                     items(draft.targets, key = { it.key }) { target ->
-                        EditorCell(target, target.key in problems, cornerRadius, { onItem(target) }, Modifier.animateItem())
+                        EditorCell(target, target.key in problems, cornerRadius, { onItem(target) }, cellMotion())
                     }
                     if (draft.targets.isEmpty()) {
                         item(key = "add", span = { GridItemSpan(maxLineSpan) }) { AddCard(onAdd) }
                     } else {
-                        item(key = "add") { AddCell(cornerRadius, onAdd, Modifier.animateItem()) }
+                        item(key = "add") { AddCell(cornerRadius, onAdd, cellMotion()) }
                     }
                 }
             }
@@ -308,6 +333,8 @@ private fun TriggerHero(
     kind: TriggerKind,
     draft: TriggerDraft,
     issue: SaveIssue?,
+    shrink: CanvasShrink,
+    shake: () -> Float,
     onWord: (String) -> Unit,
     onStroke: (InkStroke) -> Boolean,
     onRedraw: () -> Unit,
@@ -315,9 +342,13 @@ private fun TriggerHero(
 ) {
     Column(Modifier.fillMaxWidth()) {
         SentenceLabel(stringResource(if (kind == TriggerKind.WORD) R.string.editor_when_type else R.string.editor_when_draw))
-        if (kind == TriggerKind.WORD) WordField(draft, issue, onWord) else ShapeField(draft, issue, onStroke, onRedraw, onSave)
+        if (kind == TriggerKind.WORD) WordField(draft, issue, onWord) else ShapeField(draft, issue, shrink, shake, onStroke, onRedraw, onSave)
         Spacer(Modifier.height(20.dp))
     }
+}
+
+private suspend fun Animatable<Float, AnimationVector1D>.shake() {
+    animateTo(0f, keyframes { durationMillis = 300; 8f at 50; -8f at 130; 5f at 210 })
 }
 
 @Composable
@@ -334,7 +365,7 @@ private fun WordField(draft: TriggerDraft, issue: SaveIssue?, onWord: (String) -
     LaunchedEffect(issue) {
         if (issue == SaveIssue.NoWord || issue == SaveIssue.WordTooShort) {
             focus.requestFocus()
-            shake.animateTo(0f, keyframes { durationMillis = 300; 8f at 50; -8f at 130; 5f at 210 })
+            shake.shake()
         }
     }
     // Once: not each time it scrolls back into view
@@ -375,6 +406,8 @@ private fun WordField(draft: TriggerDraft, issue: SaveIssue?, onWord: (String) -
 private fun ShapeField(
     draft: TriggerDraft,
     issue: SaveIssue?,
+    shrink: CanvasShrink,
+    shake: () -> Float,
     onStroke: (InkStroke) -> Boolean,
     onRedraw: () -> Unit,
     onSave: (OnTaken) -> Unit
@@ -385,27 +418,33 @@ private fun ShapeField(
     if (shape == null) {
         var tooSmall by remember { mutableStateOf(false) }
         GestureCanvas(
-            height = maxSide,
-            onStroke = { tooSmall = !onStroke(it) },
-            onTooSmall = { tooSmall = true }
+            onStroke = { stroke ->
+                shrink.prepare(stroke)
+                onStroke(stroke).also { accepted ->
+                    tooSmall = !accepted
+                    if (!accepted) shrink.cancel()
+                }
+            },
+            onTooSmall = { tooSmall = true },
+            modifier = Modifier.fillMaxWidth().height(maxSide).onSizeChanged { shrink.canvas = it }
         )
-        Spacer(Modifier.height(10.dp))
-        when {
-            tooSmall -> IssueText(stringResource(R.string.gesture_shape_too_small))
-            issue == SaveIssue.NoShape -> IssueText(stringResource(R.string.gesture_shape_required))
-            else -> Text(
-                stringResource(R.string.gesture_single_stroke_hint),
-                style = BentoTypography.bodyMedium, color = BentoColors.TextLabel
-            )
+        Column(Modifier.padding(top = 10.dp).onSizeChanged { shrink.hintHeight = it.height }) {
+            when {
+                tooSmall -> IssueText(stringResource(R.string.gesture_shape_too_small))
+                issue == SaveIssue.NoShape -> IssueText(stringResource(R.string.gesture_shape_required))
+                else -> Text(
+                    stringResource(R.string.gesture_single_stroke_hint),
+                    style = BentoTypography.bodyMedium, color = BentoColors.TextLabel
+                )
+            }
         }
     } else {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(128.dp).clip(PaperShape).background(InkPaper).border(1.dp, BentoColors.BorderLight, PaperShape)) {
-                InkPreview(shape.previewStrokes, 6.dp, Modifier.fillMaxSize().padding(22.dp))
-            }
-            Column(Modifier.padding(start = 16.dp)) {
+        LaunchedEffect(Unit) { shrink.run() }
+        Box(Modifier.shrinkHint(shrink), contentAlignment = Alignment.CenterStart) {
+            // Beside the preview's final place, uncovered as the canvas shrinks to it
+            Column(Modifier.padding(start = PreviewSize + 16.dp).graphicsLayer { alpha = (shrink.progress * 2 - 1).coerceAtLeast(0f) }) {
                 if (issue is SaveIssue.ShapeTaken) {
-                    IssueText(stringResource(R.string.shape_taken_title))
+                    IssueText(stringResource(R.string.shape_taken_title), Modifier.offset { IntOffset(shake().dp.roundToPx(), 0) })
                     Text(
                         stringResource(R.string.it_shows, targetsSummary(issue.existing.targets)),
                         style = BentoTypography.bodyMedium, color = BentoColors.TextLabel
@@ -415,6 +454,90 @@ private fun ShapeField(
                     }
                 }
                 InlineAction(stringResource(R.string.redraw), onRedraw)
+            }
+            ShapePaper(shape.previewStrokes, shrink)
+        }
+    }
+}
+
+private val PreviewSize = 128.dp
+private val PreviewPadding = 22.dp
+private val InkWidth = 6.dp
+
+/** The canvas turning into the preview once something was drawn on it, ink and all. */
+@Stable
+private class CanvasShrink {
+    /** From the canvas (0) to the preview (1), where it also is without a new drawing. */
+    var progress by mutableFloatStateOf(1f)
+        private set
+    var canvas = IntSize.Zero
+
+    /** The hint under the canvas goes along with it. */
+    var hintHeight = 0
+
+    /** The square around the ink on the canvas that the preview's 0..1 stands for. */
+    var ink = Rect.Zero
+        private set
+
+    fun prepare(stroke: InkStroke) {
+        val left = stroke.points.minOf { it.x }
+        val right = stroke.points.maxOf { it.x }
+        val top = stroke.points.minOf { it.y }
+        val bottom = stroke.points.maxOf { it.y }
+        ink = Rect(Offset((left + right) / 2, (top + bottom) / 2), maxOf(right - left, bottom - top) / 2)
+        progress = 0f
+    }
+
+    fun cancel() {
+        progress = 1f
+    }
+
+    suspend fun run() {
+        if (progress == 1f) return
+        try {
+            animate(0f, 1f, animationSpec = tween(450)) { value, _ -> progress = value }
+        } finally {
+            progress = 1f // Also when it scrolls out of view
+        }
+    }
+}
+
+private fun Modifier.shrinkHint(shrink: CanvasShrink) = layout { measurable, constraints ->
+    val content = measurable.measure(constraints)
+    layout(content.width, content.height + lerp(shrink.hintHeight, 0, shrink.progress)) { content.place(0, 0) }
+}
+
+/** The preview of a drawn shape, or anything between the canvas and it while that shrinks. */
+@Composable
+private fun ShapePaper(strokes: List<List<NormalizedPoint>>, shrink: CanvasShrink) {
+    Canvas(
+        Modifier
+            .layout { measurable, _ ->
+                val end = PreviewSize.roundToPx()
+                val width = lerp(shrink.canvas.width, end, shrink.progress)
+                val height = lerp(shrink.canvas.height, end, shrink.progress)
+                val paper = measurable.measure(Constraints.fixed(width, height))
+                layout(width, height) { paper.place(0, 0) }
+            }
+            .clip(PaperShape)
+            .background(InkPaper)
+            .border(1.dp, BentoColors.BorderLight, PaperShape)
+            // Keeps touches from what it still covers
+            .pointerInput(Unit) {}
+    ) {
+        val inkWidth = InkWidth.toPx()
+        val endSide = (PreviewSize - PreviewPadding * 2).toPx() - inkWidth
+        val endLeft = (PreviewSize.toPx() - endSide) / 2
+        val side = lerp(shrink.ink.width, endSide, shrink.progress)
+        val padding = lerp(0f, PreviewPadding.toPx(), shrink.progress)
+        val origin = lerp(shrink.ink.topLeft, Offset(endLeft, endLeft), shrink.progress) - Offset(padding, padding)
+        // The ink's gradient spans the area inside the padding
+        inset(padding) {
+            strokes.forEach { stroke ->
+                drawPath(
+                    smoothPath(stroke.map { Offset(origin.x + it.x * side, origin.y + it.y * side) }), InkBrush,
+                    style = Stroke(inkWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
             }
         }
     }
@@ -437,28 +560,31 @@ private fun InlineAction(text: String, onClick: () -> Unit) {
     }
 }
 
-/** Takes one stroke: handwriting search only compares gestures with single-stroke drawings. */
+/**
+ * Takes one stroke: handwriting search only compares gestures with single-stroke drawings. It stays
+ * on the canvas if [onStroke] returns true.
+ */
 @Composable
-private fun GestureCanvas(height: Dp, onStroke: (InkStroke) -> Unit, onTooSmall: () -> Unit) {
+private fun GestureCanvas(onStroke: (InkStroke) -> Boolean, onTooSmall: () -> Unit, modifier: Modifier = Modifier) {
     val points = remember { mutableStateListOf<Offset>() }
     val minSize = with(LocalDensity.current) { 48.dp.toPx() }
     val description = stringResource(R.string.gesture_canvas_description)
 
     fun finish() {
         val recorded = points.toList()
-        points.clear()
         val isTooSmall = recorded.size < 2 || maxOf(
             recorded.maxOf { it.x } - recorded.minOf { it.x }, recorded.maxOf { it.y } - recorded.minOf { it.y }
         ) < minSize
-        if (isTooSmall) return onTooSmall()
+        if (isTooSmall) {
+            points.clear()
+            return onTooSmall()
+        }
         val now = System.currentTimeMillis()
-        onStroke(InkStroke(recorded.mapIndexed { i, p -> InkPoint(p.x, p.y, now + i) }))
+        if (!onStroke(InkStroke(recorded.mapIndexed { i, p -> InkPoint(p.x, p.y, now + i) }))) points.clear()
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(height)
+        modifier = modifier
             .clip(PaperShape)
             .background(InkPaper)
             .border(1.dp, BentoColors.BorderLight, PaperShape)
@@ -484,7 +610,7 @@ private fun GestureCanvas(height: Dp, onStroke: (InkStroke) -> Unit, onTooSmall:
             if (points.size > 1) {
                 drawPath(
                     smoothPath(points), InkBrush,
-                    style = Stroke(6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    style = Stroke(InkWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
             }
         }

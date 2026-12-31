@@ -435,7 +435,7 @@
     <string name="add_what_it_shows">Adicione o que será mostrado</string>
     <string name="add_what_it_shows_hint">Apps, configurações, links, pessoas ou arquivos</string>
     <string name="gesture_canvas_description">Área de desenho. Desenhe uma forma sem levantar o dedo.</string>
-    <string name="shape_taken_title">Parecido demais com um gesto que você já tem</string>
+    <string name="shape_taken_title">Parecido demais com um gesto que você já adicionou</string>
     <string name="word_taken_title">“%s” já existe</string>
     <string name="it_shows">Mostra %s.</string>
     <string name="discard_title">Descartar as alterações?</string>

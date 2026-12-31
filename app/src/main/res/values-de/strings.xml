@@ -425,7 +425,7 @@
     <string name="add_what_it_shows">Hinzufügen, was angezeigt wird</string>
     <string name="add_what_it_shows_hint">Apps, Einstellungen, Links, Personen oder Dateien</string>
     <string name="gesture_canvas_description">Zeichenfläche. Zeichne eine Form, ohne den Finger abzusetzen.</string>
-    <string name="shape_taken_title">Zu ähnlich wie eine vorhandene Geste</string>
+    <string name="shape_taken_title">Zu ähnlich wie eine bereits hinzugefügte Geste</string>
     <string name="word_taken_title">„%s“ gibt es bereits</string>
     <string name="it_shows">Zeigt %s.</string>
     <string name="discard_title">Änderungen verwerfen?</string>
