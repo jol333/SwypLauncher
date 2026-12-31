@@ -67,7 +67,7 @@ fun TargetSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
         if (!isOpen) {
             sheetState.hide()
             keyboard.leave()
-            presence?.onGone()
+            presence.onGone()
         } else if (keyboard.hasOpened && sheetState.targetValue == SheetValue.Hidden) {
             sheetState.show() // Wanted again while it was leaving
         }

@@ -159,7 +159,6 @@ class VoiceViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        super.onCleared()
         stopListening()
     }
 }

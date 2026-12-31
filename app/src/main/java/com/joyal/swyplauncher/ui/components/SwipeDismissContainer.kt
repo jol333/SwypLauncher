@@ -143,7 +143,8 @@ fun SwipeDismissContainer(
 
 /**
  * Lets a full-screen page be dragged down and out: from its empty areas, and from a list in it that
- * was at its top when the drag began (scrolling back up shouldn't close the page). Children that use the drag themselves, such as a drawing area, keep it.
+ * was at its top when the drag began (scrolling back up shouldn't close the page). Children that
+ * use the drag themselves, such as a drawing area, keep it.
  *
  * [onDismissRequest] is asked when it is let go far or fast enough. If it returns false (there is
  * something to confirm first) the page goes back to its place, otherwise it slides out and

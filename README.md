@@ -42,6 +42,7 @@ Swyp Launcher is a modern Android assistant application that serves as a launche
 - **Time Zone Conversion**: See the time of any country instantly (Search 'Chile time now', '14:58 in Japan' etc.)
 - **Unit Conversion**: Supports 18 types of unit conversion (length, area, speed...)
 - **Multi-Select**: Hide, categorize, or assign a magic word or gesture to several apps at once
+- **Editable Categories**: Move apps between categories, and tap a category's name to rename it
 - **Backup**: Settings, magic words and gestures are part of Android's own backup and come back on a new phone
 - **App Shortcut Search**: Search within app shortcuts and run actions directly
 

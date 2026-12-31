@@ -2,6 +2,32 @@
 
 All notable changes to Swyp Launcher will be documented in this file.
 
+## [1.9.0] - 2026-12-31
+
+### Added
+- Rename categories: tap a category's name to change it in place. Using another category's name merges the two, with Undo
+- Swipe down to close the magic word and gesture editor; it asks first if there are unsaved changes
+- Telegram contacts now work with unofficial Telegram clients
+
+### Changed
+- Much faster search
+- "Auto-open app" no longer opens an app when you enter only numbers, so it doesn't interrupt calculations
+- Searching only numbers no longer brings up unrelated app shortcuts
+- Voice mode keeps listening after each phrase
+- "Usage" sorting takes effect once usage access is granted, and goes back to "Name" if it is revoked
+- Clearer messages when something a magic word or gesture opens needs a fix
+
+### Fixed
+- Swiping back in settings pages could get stuck halfway
+- The widget and shortcuts now open straight in the chosen mode, and rotating the screen keeps it
+- Hiding an app no longer clears the other results of a magic word or gesture
+- Wrong error messages in voice mode
+- Decimals in the currency and unit converters in regions that use a decimal comma
+- Several settings cards couldn't be used with TalkBack
+- Selection circles cut off in the first row in Index mode
+
+---
+
 ## [1.8.0] - 2026-12-28
 
 ### Added
